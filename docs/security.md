@@ -105,7 +105,7 @@ Do not assume every downloaded build is signed.
 Only use a build you trust. The updater's compatibility checks are not a review of its code.
 
 On macOS, a release that ships `Enso Server.app` installs as that bundle when enso is installed under your home folder and not as root.
-With the default release service, the installer and `enso update` refuse the bundle unless `codesign` finds it signed by Herdr's Apple team (`2W9652Q7QR`) with identifier `com.amanchaudhary.enso.server`.
+With the default release service, the installer and `enso update` refuse the bundle unless `codesign` finds it signed by Herdr's Apple team (`HFXABN57R2`) with identifier `com.amanchaudhary.enso.server`.
 Once enso runs from the bundle, an update will not replace it with a bare executable.
 As root or outside your home folder, they install the plain `enso-server` executable, checked only by its SHA-256.
 With another `HERDR_RELEASES_URL`, or `enso update --from` a bundle, an ad-hoc signature with that identifier is enough, so that service or file is trusted as it is.

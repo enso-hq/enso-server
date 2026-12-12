@@ -105,6 +105,9 @@ are real ones: upstream changed a line this fork edited by hand. Those are few:
   script would rewrite it. `scripts/enso-rebrand && git diff --exit-code` on `master` must print nothing.)
 - `distribution/macos-Info.plist` (the icon key and the Desktop, Documents and Downloads reasons are our own
   wording) and the icon lines in `scripts/mac-bundle`; `distribution/macos-icon.icns` is ours alone;
+- the Apple team in the bundle's signature rule: ours, `HFXABN57R2`, in `platform/macos_bundle.rs`,
+  `distribution/install.sh` and `docs/security.md`. Without it the server refuses a bundle signed for an Enso
+  release. This is a name like the others and should become a line in `scripts/enso-rebrand` at the next sync;
 - one number in `tests/settings.rs` (the longest session name that fits a socket path: the new name is a byte longer).
 
 After a merge: update the submodule if `vendor/ghostty` moved, build, run the tests. If upstream added a new

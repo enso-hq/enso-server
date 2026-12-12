@@ -98,7 +98,7 @@ if [ "$bundle" = 1 ] && [ -x "$tmp/Enso Server.app/Contents/MacOS/enso-server" ]
   fi
   case "$releases" in
     https://releases.herdr.dev | https://releases.herdr.dev/)
-      /usr/bin/codesign --verify --strict -R '=identifier "com.amanchaudhary.enso.server" and anchor apple generic and certificate leaf[subject.OU] = "2W9652Q7QR"' "$tmp/Enso Server.app" || fail "not a signed Herdr release" ;;
+      /usr/bin/codesign --verify --strict -R '=identifier "com.amanchaudhary.enso.server" and anchor apple generic and certificate leaf[subject.OU] = "HFXABN57R2"' "$tmp/Enso Server.app" || fail "not a signed Herdr release" ;;
   esac
   "$bundled" --enso-install-bundle "$bundled" "$bin/enso-server" || fail "installing Enso Server.app failed"
   # A fresh install must not start a core (especially not a system/root core).

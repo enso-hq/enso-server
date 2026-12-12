@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 pub const EXECUTABLE: &str = "Contents/MacOS/enso-server";
-const REQUIREMENT: &str = "=identifier \"com.amanchaudhary.enso.server\" and anchor apple generic and certificate leaf[subject.OU] = \"2W9652Q7QR\"";
+const REQUIREMENT: &str = "=identifier \"com.amanchaudhary.enso.server\" and anchor apple generic and certificate leaf[subject.OU] = \"HFXABN57R2\"";
 const LSREGISTER: &str =
     "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister";
 
@@ -40,7 +40,7 @@ pub fn verify(path: &Path, local: bool) -> io::Result<()> {
             return verify("=identifier \"com.amanchaudhary.enso.server\"");
         }
     }
-    Err(io::Error::other("expected Herdr's Developer ID signature (com.amanchaudhary.enso.server, team 2W9652Q7QR)"))
+    Err(io::Error::other("expected Herdr's Developer ID signature (com.amanchaudhary.enso.server, team HFXABN57R2)"))
 }
 
 struct Link {
