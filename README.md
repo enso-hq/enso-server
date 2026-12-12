@@ -1,6 +1,6 @@
 # enso-server (`enso`)
 
-> **Enso Server** is a light fork of [enso-server](https://github.com/herdrdev/herdr-core) (Apache-2.0), the
+> **Enso Server** is a light fork of [herdrdev/herdr-core](https://github.com/herdrdev/herdr-core) (Apache-2.0), the
 > background process behind [Enso](https://github.com/amanfromsolan/enso) tabs. This README is upstream's, with the
 > names changed; the install, update and device-network parts below do not apply here. See [ENSO.md](ENSO.md) for
 > what the fork changes and how upstream is merged, and [NOTICE](NOTICE) for credit.

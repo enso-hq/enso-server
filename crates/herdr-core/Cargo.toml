@@ -9,7 +9,7 @@ publish.workspace = true
 name = "enso-server"
 path = "src/main.rs"
 
-# Enso Server: parts of enso-server this fork builds without (src/enso.rs).
+# Enso Server: parts of upstream this fork builds without (src/enso.rs).
 [features]
 default = []
 network = []

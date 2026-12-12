@@ -1,4 +1,4 @@
-//! Enso Server: what this fork of herdr-core builds without, in one place.
+//! Enso Server: what this fork of herdrdev/herdr-core builds without, in one place.
 //!
 //! Upstream's files stay; a Cargo feature (all off by default) decides whether
 //! each part can start. Search for `crate::enso::` to find every gate.
