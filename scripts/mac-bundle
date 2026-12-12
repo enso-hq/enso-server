@@ -10,3 +10,6 @@ mkdir -p "$app/Contents/MacOS"
 cp "$bin" "$app/Contents/MacOS/enso-server"
 chmod 755 "$app/Contents/MacOS/enso-server"
 sed "s/@VERSION@/$version/g" "$root/distribution/macos-Info.plist" > "$app/Contents/Info.plist"
+# Enso Server: the app's own icon, shown beside it in Privacy settings.
+mkdir -p "$app/Contents/Resources"
+cp "$root/distribution/macos-icon.icns" "$app/Contents/Resources/Enso.icns"

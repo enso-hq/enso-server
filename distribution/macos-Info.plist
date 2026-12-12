@@ -6,6 +6,7 @@
     <key>CFBundleDisplayName</key><string>Enso Server</string>
     <key>CFBundleExecutable</key><string>enso-server</string>
     <key>CFBundlePackageType</key><string>APPL</string>
+    <key>CFBundleIconFile</key><string>Enso</string>
     <key>LSUIElement</key><true/>
     <key>CFBundleVersion</key><string>@VERSION@</string>
     <key>CFBundleShortVersionString</key><string>@VERSION@</string>
@@ -14,9 +15,9 @@
     <key>NSMicrophoneUsageDescription</key><string>Programs running in Enso terminals can record audio at your request.</string>
     <key>NSCameraUsageDescription</key><string>Programs running in Enso terminals can use the camera at your request.</string>
     <key>NSBluetoothAlwaysUsageDescription</key><string>Programs running in Enso terminals can communicate with Bluetooth devices at your request.</string>
-    <key>NSDesktopFolderUsageDescription</key><string>Programs running in Enso terminals can read and change files on your Desktop.</string>
-    <key>NSDocumentsFolderUsageDescription</key><string>Programs running in Enso terminals can read and change files in your Documents folder.</string>
-    <key>NSDownloadsFolderUsageDescription</key><string>Programs running in Enso terminals can read and change files in your Downloads folder.</string>
+    <key>NSDesktopFolderUsageDescription</key><string>Enso runs your terminals, so the programs you start there can open and change files on your Desktop.</string>
+    <key>NSDocumentsFolderUsageDescription</key><string>Enso runs your terminals, so the programs you start there can open and change files in Documents.</string>
+    <key>NSDownloadsFolderUsageDescription</key><string>Enso runs your terminals, so the programs you start there can open and change files in Downloads.</string>
     <key>NSNetworkVolumesUsageDescription</key><string>Programs running in Enso terminals can read and change files on network volumes.</string>
     <key>NSRemovableVolumesUsageDescription</key><string>Programs running in Enso terminals can read and change files on removable volumes.</string>
     <key>NSContactsUsageDescription</key><string>Programs running in Enso terminals can access your contacts at your request.</string>
