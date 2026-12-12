@@ -1,6 +1,6 @@
 # Enso Server
 
-The background process behind [Enso](https://github.com/amanfromsolan/enso) tabs. It runs programs in terminals,
+The background process behind [Enso](https://github.com/enso-hq/enso) tabs. It runs programs in terminals,
 keeps them alive when the app quits, and relays their output to whoever is looking.
 
 The binary is `enso-server`; the command is `enso`.
