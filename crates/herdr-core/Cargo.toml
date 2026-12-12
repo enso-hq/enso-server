@@ -9,6 +9,19 @@ publish.workspace = true
 name = "enso-server"
 path = "src/main.rs"
 
+# Enso Server: parts of enso-server this fork builds without (src/enso.rs).
+[features]
+default = []
+network = []
+systemd = []
+releases = []
+windows = []
+
+[[test]]
+name = "network"
+path = "tests/network/main.rs"
+required-features = ["network"]
+
 [dependencies]
 aws-lc-rs = { version = "=1.19.0", default-features = false, features = ["aws-lc-sys"] }
 base64 = "0.22"

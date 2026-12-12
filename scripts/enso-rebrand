@@ -1,0 +1,42 @@
+#!/bin/sh
+# Enso Server: turn a herdr-core tree into an Enso Server tree, by name only.
+#
+# Every rename the fork makes is in this file and nowhere else, so that it can
+# be replayed on any upstream commit (scripts/enso-merge-upstream does that
+# before each merge, which is why upstream merges don't conflict on names).
+# It is idempotent: running it on an already renamed tree changes nothing.
+#
+# Run it from the root of the tree to rename. It rewrites tracked text files in
+# place and renames nothing on disk: crates/herdr-core, skills/herdr-core and
+# schema/hc.openrpc.json keep their paths, so upstream's file moves still apply.
+#
+#   herdr-core (binary, package, folders it makes)  -> enso-server
+#   hc (the command)                                -> enso
+#   HC_* / _HC_* (environment variables)            -> ENSO_* / _ENSO_*
+#   Herdr Core / Herdr Core.app                     -> Enso Server / Enso Server.app
+#   dev.herdr.core (bundle id, launchd label)       -> com.amanchaudhary.enso.server
+#
+# Left alone on purpose: LICENSE, NOTICE, the changelog and third-party notices
+# (upstream's history and credit), vendor,
+# links to github.com/herdrdev, and the names of Herdr's own network
+# (herdr.dev hosts, herdr-invite, HERDR_RELEASES_URL), which this fork gates off.
+set -eu
+
+git ls-files -z -- . \
+    ':!LICENSE' ':!NOTICE' ':!ENSO.md' ':!CHANGELOG.md' ':!mise.toml' \
+    ':!.gitmodules' ':!vendor' ':!distribution/notices' \
+    ':!crates/herdr-core/THIRD-PARTY-NOTICES' ':!scripts/enso-*' |
+    xargs -0 grep -Il --null -E 'herdr|Herdr|hc|HC_' -- 2>/dev/null |
+    xargs -0 perl -pi -e '
+        s/Herdr Core/Enso Server/g;
+        s/dev\.herdr\.core/com.amanchaudhary.enso.server/g;
+        s/dev\.herdr\.test/com.amanchaudhary.enso.test/g;
+        s{(?<!crates/)(?<!skills/)(?<!herdrdev/)herdr-core}{enso-server}g;
+        s/\bherdr_core\b/enso_server/g;
+        s/Herdr terminals/Enso terminals/g;
+        s/\b(_?)HC_(?=[A-Z0-9])/${1}ENSO_/g;
+        s/--hc-/--enso-/g;
+        s/\bhc\b(?!\.openrpc)/enso/g;
+        # "\nhc ls" in a string: the letter of the escape hides the word boundary.
+        s/(?<=\\[nrt])hc\b/enso/g;
+    '

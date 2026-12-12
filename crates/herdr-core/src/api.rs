@@ -28,6 +28,11 @@ pub const FEATURES: &[&str] = &[
     crate::network::FEATURE,
 ];
 
+/// The features this build has: [`FEATURES`] without what Enso Server leaves out.
+pub fn features() -> impl Iterator<Item = &'static str> {
+    FEATURES.iter().copied().filter(|f| crate::enso::NETWORK || *f != crate::network::FEATURE)
+}
+
 pub const FINISHED_LINES: usize = 1000;
 /// Terminal identity variables replaced by the core's defaults unless explicitly overridden.
 pub const IDENTITY_VARS: &[&str] = &["TERM", "TERM_PROGRAM", "TERM_PROGRAM_VERSION", "COLORTERM"];
@@ -247,7 +252,7 @@ async fn hello(core: Ctx<'_>, p: HelloParams) -> Result<HelloResult, RpcError> {
         core: core.info.clone(),
         framed: p.framed,
         methods: METHOD_NAMES.iter().map(|m| m.to_string()).collect(),
-        features: FEATURES.iter().map(|m| m.to_string()).collect(),
+        features: features().map(|m| m.to_string()).collect(),
         login_session: core.login_session,
         keeps_running_after_logout,
         logout_linger_user,
@@ -810,6 +815,9 @@ async fn network_login_start(
     params: NetworkLoginStartParams,
 ) -> Result<NetworkLoginStartResult, RpcError> {
     require_local_login(core)?;
+    if !crate::enso::NETWORK {
+        return Err(crate::enso::off("the device network"));
+    }
     core.network_login.start(core, params).await
 }
 

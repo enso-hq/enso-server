@@ -1,0 +1,10 @@
+# Enso Server: the toolchain upstream's CI pins (Rust) and libghostty-vt needs (Zig).
+[tools]
+rust = "1.95.0"
+zig = "0.16.0"
+
+# Build outside ~/Documents: macOS holds a core or holder started from a
+# privacy-protected folder at launch until someone answers a Files prompt,
+# so builds under ~/Documents can't start terminals (the tests hang).
+[env]
+CARGO_TARGET_DIR = "{{env.HOME}}/Library/Caches/enso-server/target"

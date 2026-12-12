@@ -88,6 +88,9 @@ pub(super) fn ticket_refresh_delay(now: u64, exp: u64) -> Duration {
 }
 
 pub(crate) fn reload(core: &Arc<Core>) -> io::Result<()> {
+    if !crate::enso::NETWORK {
+        return Ok(());
+    }
     let mut enrollment = core.network_enrollment.0.lock().unwrap_or_else(|p| p.into_inner());
     enrollment.removed_network = None;
     if let Some(sender) = enrollment.sender.as_ref() {

@@ -1,0 +1,19 @@
+Enso Server
+Copyright 2026 Aman Chaudhary
+
+Enso Server is a fork of herdr-core (https://github.com/herdrdev/herdr-core),
+Copyright the herdr-core authors, licensed under the Apache License,
+Version 2.0 (see LICENSE). herdr-core is maintained by Can (ogulcancelik).
+
+Changes made by this fork, as the license asks to be stated:
+  - renamed the product, binary, command, environment variables, folders and
+    macOS identifiers from herdr-core / hc to Enso Server / enso-server / enso
+    (scripts/enso-rebrand holds every rename);
+  - switched off, behind Cargo features, the encrypted device network, systemd
+    services, release downloads and the Windows build (crates/herdr-core/src/enso.rs).
+ENSO.md describes both. Everything else is herdr-core's work.
+
+Enso Server is not affiliated with or endorsed by Herdr.
+
+The software herdr-core itself includes, and its licenses, are listed in
+crates/herdr-core/THIRD-PARTY-NOTICES (printed by `enso --licenses`).

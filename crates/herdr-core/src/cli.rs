@@ -361,6 +361,9 @@ fn run(cmd: Option<Cmd>, json: bool, asked: bool) -> Result<Option<Out>, RpcErro
     let Some(cmd) = cmd else {
         return bare(&paths, json);
     };
+    if !crate::enso::NETWORK && matches!(cmd, Cmd::Login(_) | Cmd::Invite(_) | Cmd::Join(_) | Cmd::Network { .. }) {
+        return Err(crate::enso::off("the device network"));
+    }
     let call = |method: &str, params: Value| call(&paths, method, params);
     let target = |given: Option<String>| target(&paths, given, json, false);
     // Commands that can open the picker take an empty target to mean "pick".

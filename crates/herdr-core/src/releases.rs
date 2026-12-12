@@ -49,6 +49,9 @@ fn curl(url: &str, to: &Path) -> Result<(), RpcError> {
 
 /// The latest release's list, or one version's.
 pub fn manifest(version: Option<&str>, scratch: &Path) -> Result<Manifest, RpcError> {
+    if !crate::enso::RELEASES {
+        return Err(RpcError::new("unavailable", "Enso Server has no release downloads yet", "enso update --from <file>"));
+    }
     let url = match version {
         Some(v) => format!("{}/core/{v}/manifest.json", base()),
         None => format!("{}/core/latest.json", base()),

@@ -56,6 +56,9 @@ pub(super) fn runtime_dir() -> PathBuf {
 /// there. Err(true): the default runtime dir but no manager (warn); Err(false):
 /// a custom runtime dir (isolated sessions, tests), which stays on its own.
 pub(super) fn manager() -> Result<PathBuf, bool> {
+    if !crate::enso::SYSTEMD {
+        return Err(false);
+    }
     let run = runtime_dir();
     let ours = std::env::var_os("XDG_RUNTIME_DIR").filter(|v| !v.is_empty()).map_or_else(|| run.clone(), PathBuf::from);
     match (ours == run, run.join("systemd/private").exists()) {

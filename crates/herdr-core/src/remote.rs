@@ -392,7 +392,7 @@ async fn supervise(core: Arc<Core>, mut id: String) {
                 core.changed.notify_waiters();
             }
         };
-        let hello = json!({"framed": true, "core": core.info, "calls_you": m.name, "features": crate::api::FEATURES});
+        let hello = json!({"framed": true, "core": core.info, "calls_you": m.name, "features": crate::api::features().collect::<Vec<_>>()});
         let network_before_dial = m.is_network().then(|| core.network()).flatten();
         let wake_token = network_before_dial.as_ref().map_or((None, 0), |n| n.peer_link_token(&m.target));
         let allow_fallback =

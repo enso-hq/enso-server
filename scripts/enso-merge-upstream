@@ -1,0 +1,66 @@
+#!/bin/sh
+# Enso Server: merge herdr-core's latest master into this branch.
+#
+#   scripts/enso-merge-upstream            # fetch upstream, mirror it, merge
+#   scripts/enso-merge-upstream <commit>   # the same, up to that upstream commit
+#
+# The names differ on ~1900 lines, so merging upstream/master directly would
+# conflict wherever upstream touches one of them. Instead the branch
+# `upstream-enso` mirrors upstream with only scripts/enso-rebrand applied (no
+# hand edits, ever), and that is what gets merged. Both sides of the merge then
+# already agree on every name, and the only conflicts left are real ones: where
+# upstream changed a line this fork edited by hand (the feature gates).
+set -eu
+
+root=$(git rev-parse --show-toplevel)
+cd "$root"
+[ -z "$(git status --porcelain --untracked-files=no)" ] || { echo "error: commit or stash your changes first" >&2; exit 1; }
+
+if [ $# -gt 0 ]; then
+    upstream=$(git rev-parse --verify "$1^{commit}")
+else
+    git fetch upstream master
+    upstream=$(git rev-parse upstream/master)
+fi
+
+# The toolchain pinned in mise.toml when mise is here (its shims only work inside the repo).
+cargo() {
+    if command -v mise >/dev/null 2>&1; then (cd "$root" && mise exec -- cargo "$@"); else command cargo "$@"; fi
+}
+
+if git merge-base --is-ancestor "$upstream" upstream-enso 2>/dev/null; then
+    echo "upstream-enso already holds $(git rev-parse --short "$upstream")"
+else
+    tmp=$(mktemp -d)
+    trap 'git worktree remove --force "$tmp/tree" 2>/dev/null; rm -rf "$tmp"' EXIT
+    git worktree add --quiet --detach "$tmp/tree" "$upstream"
+    (
+        cd "$tmp/tree"
+        "$root/scripts/enso-rebrand"
+        # Renamed lines can pass rustfmt's width; CI checks the format.
+        cargo fmt --all --manifest-path "$tmp/tree/Cargo.toml"
+        # The renamed package sorts elsewhere in Cargo.lock: let cargo move it.
+        cargo metadata --offline --format-version 1 --manifest-path "$tmp/tree/Cargo.toml" >/dev/null ||
+            cargo metadata --format-version 1 --manifest-path "$tmp/tree/Cargo.toml" >/dev/null
+        git add -A
+    )
+    tree=$(git -C "$tmp/tree" write-tree)
+    previous=$(git rev-parse --verify --quiet upstream-enso || true)
+    commit=$(git commit-tree "$tree" ${previous:+-p "$previous"} -p "$upstream" \
+        -m "chore: rebrand herdr-core $(git rev-parse --short "$upstream") as enso server")
+    git branch -f upstream-enso "$commit"
+    echo "upstream-enso -> $(git rev-parse --short "$commit") (herdr-core $(git rev-parse --short "$upstream"), renamed)"
+fi
+
+git merge --no-edit upstream-enso || {
+    cat >&2 <<'EOF'
+
+Conflicts: these are hand edits meeting upstream changes (names never conflict).
+Resolve them, keep the fork's gates (see ENSO.md), then:
+  git submodule update --init --depth 1 vendor/ghostty   # if vendor/ghostty moved
+  cargo build && cargo test
+  git commit
+EOF
+    exit 1
+}
+echo "merged. If vendor/ghostty moved: git submodule update --init --depth 1 vendor/ghostty. Then cargo build && cargo test."
