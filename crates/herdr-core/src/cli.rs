@@ -68,7 +68,10 @@ enum Cmd {
     /// Press the stop key and report what happened.
     Interrupt(InterruptParams),
     /// Put this terminal on a core terminal (detach: ctrl+\).
+    #[command(hide = !crate::enso::VIEWER)]
     Attach(AttachParams),
+    /// Bring a terminal's tab forward in the Enso app.
+    Show(crate::enso::ShowArgs),
     /// Print a terminal's screen and history.
     Read(ReadParams),
     /// Send a local file beside a terminal (on its machine); prints where it landed.
@@ -162,7 +165,7 @@ pub fn main() -> i32 {
     let args: Vec<_> = if daemon { vec!["serve".into()] } else { std::env::args_os().skip(1).collect() };
     match args.iter().map(|a| a.to_str()).collect::<Vec<_>>().as_slice() {
         [Some("--help" | "-h" | "help")] => {
-            print!("{HELP}");
+            print!("{}", crate::enso::help(HELP));
             return 0;
         }
         [Some("--skill")] => {
@@ -298,10 +301,10 @@ fn cancelled() -> RpcError {
 /// Bare `enso`: a picker with "new" on top in a terminal, an overview when piped.
 fn bare(paths: &Paths, json: bool) -> Result<Option<Out>, RpcError> {
     let list = call(paths, "terminal.list", json!({}))?;
-    if !interactive(json) {
+    if !interactive(json) || !crate::enso::VIEWER {
         let mut r = list;
-        r["commands"] = json!(["enso run <cmd>", "enso ls", "enso read <t>", "enso attach <t>", "enso --skill"]);
-        let human = table(&r);
+        r["commands"] = crate::enso::commands();
+        let human = if interactive(json) { crate::enso::overview(&table(&r)) } else { table(&r) };
         return Ok(Some(Out { json: r, human }));
     }
     let mut choices = vec![picker::Item {
@@ -388,7 +391,12 @@ fn run(cmd: Option<Cmd>, json: bool, asked: bool) -> Result<Option<Out>, RpcErro
             crate::holder::run(socket).map_err(|e| RpcError::internal(e.to_string()))?;
             return Ok(None);
         }
+        Cmd::Show(args) => {
+            let (json, human) = crate::enso::show(call, args)?;
+            Out { json, human }
+        }
         Cmd::Attach(p) => {
+            crate::enso::nesting()?;
             let message = crate::attach::run(&paths, &pick(p.terminal)?, p.observe, p.history)?;
             eprintln!("{message}");
             return Ok(None);
@@ -862,6 +870,7 @@ pub const COMMANDS: &[(&str, &str)] = &[
     ("keys", "terminal.keys"),
     ("interrupt", "terminal.interrupt"),
     ("attach", "terminal.attach"),
+    ("show", "terminal.label"),
     ("read", "terminal.read"),
     ("put", "terminal.put"),
     ("exec", "machine.exec"),

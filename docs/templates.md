@@ -32,7 +32,7 @@ enso send review "Recheck the error path."
 ```
 
 Use background mode for agents so their screen does not stream into your caller's output.
-You can still attach and take over with `enso attach review`.
+It is still a terminal: `enso read review` shows it.
 
 ## File format
 

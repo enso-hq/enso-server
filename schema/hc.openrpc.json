@@ -2107,7 +2107,7 @@
       "name": "Apache-2.0"
     },
     "title": "enso-server",
-    "version": "0.1.23"
+    "version": "0.1.24"
   },
   "methods": [
     {

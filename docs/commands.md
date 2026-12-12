@@ -8,31 +8,32 @@ Run `just docs` to refresh it and `just docs-check` to check it.
 ## enso
 
 ```text
-enso - run programs and coding agents in terminals that stay alive
+enso - the terminals behind your Enso tabs
 
 Usage: enso <command> [options]
-       enso               pick a terminal and attach (new… on top)
+       enso               what is running, and the everyday commands
 
-Terminals
+Everyday
   run <cmd|template> [task]   run it and wait like a shell (--bg: don't wait)
+  send <t> <text>             paste text and press enter
+  read <t>                    print its screen and history
+  wait <t>                    wait until it stops working (--output X: until it prints X,
+                              --children: your helpers). Use it instead of sleep.
   ls                          list live terminals (--all: finished too)
                               --table prints a table even when piped
+  events                      follow changes live
+  show <t>                    bring its tab forward in Enso
+
+One terminal
   get <t>                     show one terminal
-  attach [t]                  put this terminal on it (ctrl+\ detaches)
-  read <t>                    print its screen and history
+  keys <t> <keys...>          press keys: enter, esc, up, ctrl+c
+  interrupt <t>               press the stop key, report what happened
+  put <t> <file>              send a file beside it, print where it landed
   kill <t>                    end its program
   rm <t>                      remove a finished terminal
   label <t> k=v...            set labels
   keep <t> [--off]            recover lost terminals in place (also run --keep)
-                              signal death recovers too; streams end on loss, reattach
-
-Talk to programs
-  send <t> <text>             paste text and press enter
-  keys <t> <keys...>          press keys: enter, esc, up, ctrl+c
-  interrupt <t>               press the stop key, report what happened
-  wait <t>                    wait until it stops working (--output X: until it prints X,
-                              --children: your helpers). Use it instead of sleep.
-  put <t> <file>              send a file beside it, print where it landed
+                              signal death recovers too; streams end on loss
 
 Machines
   machine add|ls|login|update|rename|rm   machines over SSH or a command
@@ -47,15 +48,14 @@ No terminal
 
 More
   templates                   list templates
-  events                      follow changes live
   server start|stop|status|restart
                               stop parks kept terminals; next start resumes them or opens shells
-  update [--version X|--from <file>]   latest release, at least X, or a build
+  update --from <file>        swap in another build (terminals keep running)
   connect                     the API over stdin/stdout (ssh box enso connect)
   schema                      the API as JSON Schema, for app builders
 
-<t> is an address like t7 or t1b, or a name. In a terminal, attach, read, get,
-kill, rm, wait and interrupt pick one when it's left out.
+<t> is an address like t7 or t1b, or a name. In a terminal, read, get, kill,
+rm, wait and interrupt pick one when it's left out.
 Options: --json (default when piped; run and read print text), -V --version,
 --licenses (what enso includes, and their licenses).
 Per command: enso <command> --help
@@ -68,27 +68,11 @@ draft_wait = 60: seconds a draft holds sends and notes after your last key;
 Examples
   enso run --on vps "cd app && npm test"     like ssh, in a terminal that stays
   enso run --bg claude                       Claude Code in a new terminal
-  enso attach t3                             take it over
+  enso send t3 "run the tests again"         talk to the program in t3
+  enso show t3                               go to its tab in Enso
   enso run reviewer "review src/x.rs"        a template with a task
 
 Agent? Run: enso --skill
-```
-
-## enso attach
-
-```text
-Put this terminal on a core terminal (detach: ctrl+\)
-
-Usage: enso attach [OPTIONS] [TERMINAL]
-
-Arguments:
-  [TERMINAL]  The terminal: `t7`, a name, or `machine/t7`
-
-Options:
-      --json               JSON output even in a terminal
-      --observe            Watch only: never type or resize
-      --history <HISTORY>  Scrollback lines to show first (main screen only) [default: 0]
-  -h, --help               Print help
 ```
 
 ## enso connect
@@ -609,6 +593,21 @@ Options:
 
 ```text
 Usage: enso server stop [OPTIONS]
+
+Options:
+      --json  JSON output even in a terminal
+  -h, --help  Print help
+```
+
+## enso show
+
+```text
+Bring a terminal's tab forward in the Enso app
+
+Usage: enso show [OPTIONS] <TERMINAL>
+
+Arguments:
+  <TERMINAL>  The terminal: `t7` or a name
 
 Options:
       --json  JSON output even in a terminal

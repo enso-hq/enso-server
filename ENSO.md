@@ -3,8 +3,9 @@
 A light fork of [herdr-core](https://github.com/herdrdev/herdr-core): the background process that will sit
 behind every Enso tab. It runs programs in terminals, keeps them alive, and relays their bytes to viewers.
 
-The fork changes two things and nothing else: the **names**, so it can never meet a real herdr-core install,
-and a few **parts switched off**. Both are built so that merging upstream stays cheap.
+The fork changes three things and nothing else: the **names**, so it can never meet a real herdr-core install,
+a few **parts switched off**, and a **CLI that is a remote control** for the Enso app instead of a viewer. All
+three are built so that merging upstream stays cheap.
 
 ## Names
 
@@ -33,9 +34,9 @@ switched off here.
 
 ## Switched off
 
-Upstream's files all stay. Four Cargo features, off by default, decide what can start; the switches are in
+Upstream's files all stay. Five Cargo features, off by default, decide what can start; the switches are in
 [`crates/herdr-core/src/enso.rs`](crates/herdr-core/src/enso.rs), and `grep -rn 'crate::enso::' crates` finds
-each place one is read (seven lines in six upstream files).
+each place one is read (seventeen lines in six upstream files).
 
 | Feature | Off means |
 |---|---|
@@ -43,6 +44,31 @@ each place one is read (seven lines in six upstream files).
 | `systemd` | On Linux the core and holders start as plain detached processes, not systemd user services, and nothing turns on lingering. |
 | `releases` | Nothing is downloaded from upstream's release service: `enso update` needs `--from <file>`, and `enso machine add` can only copy this build to a machine of the same kind. |
 | `windows` | Building for Windows stops with an error. |
+| `viewer` | The CLI is a remote control, not a viewer: see below. |
+
+## A remote control, not a viewer
+
+Enso shows every terminal as a tab, and each tab is itself an `enso attach`. A person who runs `attach` by hand
+in a tab puts one terminal inside another, and two terminals that show each other repeat their output forever
+(a flood of focus reports and colour replies typed into the shell). So, with `viewer` off:
+
+- Bare `enso` in a terminal prints what is running and the everyday commands, then exits. It opens no picker
+  and starts no shell. Piped, it prints what upstream prints.
+- `enso --help` is our own text, [`src/enso-help.txt`](crates/herdr-core/src/enso-help.txt), which leads with
+  `run`, `send`, `read`, `wait`, `ls`, `events` and leaves `attach` out. Upstream's `help.txt` is untouched.
+- `enso attach` still works (Enso's tabs use it, and so does a plain terminal on a machine without the app),
+  but it is hidden, and typed inside an enso terminal it refuses. `ENSO_NEST=1 enso attach <t>` nests anyway.
+- `enso show <t>` asks the Enso app to bring that terminal's tab forward. It sets the label `enso.show` on the
+  terminal; the app follows `enso events`, selects the tab and removes the label, and `show` reports that. If
+  nothing removes it within three seconds, `show` takes the label back and says the app did not answer. A
+  terminal whose name does not start with `enso-` is not one of Enso's tabs, and `show` says so.
+
+One part is on whatever the feature says, because it is a bug fix: the core refuses an attach that would close
+a ring. A viewer remembers the terminal it runs in, and `terminal.attach` walks who already shows whom.
+
+`cargo test --all-features` runs upstream's suite as upstream wrote it. Plain `cargo test` also fails
+upstream's tests of the picker and of `attach` inside a terminal, as it should; `tests/enso.rs` covers what
+replaces them.
 
 SSH machines (`enso machine add`, `--on`, `--via`) are kept whole.
 
@@ -69,6 +95,10 @@ Plain `cargo test` tests the build as shipped: the network tests are skipped and
 release fail, as they should with `releases` off. Run tests from a checkout outside `~/Documents` too, or macOS
 asks for folder access for every freshly built binary.
 
+The version in `crates/herdr-core/Cargo.toml` is Enso Server's own. The Enso app replaces an installed server
+only with a higher version, so every change that should reach people raises it. On a merge keep ours when it is
+higher, otherwise take upstream's plus one; then `ENSO_UPDATE_SCHEMA=1 cargo test -p enso-server --test m0`.
+
 There is no installer, update channel or release yet, and GitHub Actions is disabled on the fork (upstream's
 workflows are still in `.github`, renamed like everything else but never run).
 
@@ -79,7 +109,7 @@ that shell's environment):
 export ENSO_SESSION=scratch XDG_STATE_HOME=/var/tmp/enso-scratch/state XDG_CONFIG_HOME=/var/tmp/enso-scratch/config
 enso run --bg --name demo -- sh
 enso ls
-enso attach demo      # ctrl+\ detaches
+enso read demo
 enso server stop
 ```
 
@@ -97,8 +127,12 @@ touches one. Instead the branch **`upstream-enso`** mirrors upstream with only `
 mirror commit, and merges that branch. Both sides then already agree on every name, so the only conflicts left
 are real ones: upstream changed a line this fork edited by hand. Those are few:
 
-- the seven gate lines above, and `mod enso;` in `lib.rs`;
-- the `[features]` and `[[test]]` blocks in `crates/herdr-core/Cargo.toml`;
+- the gate lines above, and `mod enso;` in `lib.rs`. In `cli.rs` they include the hidden `Attach`, the `Show`
+  command and its row in `COMMANDS`; in `viewers.rs` one more field, `Viewer::from`;
+- one sentence in `src/SKILL.md` (it names `enso show` beside `enso attach`), one example line each in
+  `docs/machines.md` and `docs/templates.md` (they named `enso attach`, which the docs test no longer knows),
+  and `docs/commands.md`, which is generated: after a merge run `sh scripts/docs.sh --write`;
+- the `[features]` and `[[test]]` blocks in `crates/herdr-core/Cargo.toml`; `tests/enso.rs` is ours alone;
 - `README.md`, which is the fork's own short one (`.gitattributes` makes a merge keep it; read upstream's
   README on GitHub for the full tour);
 - (hand-written text in renamed files must say `herdrdev/herdr-core`, never the bare upstream name: the rename

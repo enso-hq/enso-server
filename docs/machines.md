@@ -118,7 +118,6 @@ A local name such as `box` is your name for that connection, not a remote hostna
 enso run --bg --on box --cwd /srv/app --name build cargo build
 enso ls
 enso read box/build --lines 100
-enso attach box/build
 ```
 
 A returned address such as `box/t3` points to a terminal on box.

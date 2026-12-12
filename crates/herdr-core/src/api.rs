@@ -513,6 +513,8 @@ async fn terminal_attach(core: Ctx<'_>, p: AttachParams) -> Result<AttachResult,
             "attach from another terminal",
         ));
     }
+    let from = p.caller.as_deref().and_then(crate::terminals::parse_id);
+    crate::enso::no_ring(&core.lock(), id, from)?;
     let req = crate::viewers::AttachRequest {
         observe: p.observe,
         resize_notifications: p.resize_notifications,
@@ -523,6 +525,7 @@ async fn terminal_attach(core: Ctx<'_>, p: AttachParams) -> Result<AttachResult,
         resumed: p.resumed,
     };
     let channel = core.attach(conn, id, req)?;
+    crate::enso::came_from(&mut core.lock(), conn, channel, from);
     Ok(AttachResult {
         channel,
         terminal: Public(record(core, id)?),

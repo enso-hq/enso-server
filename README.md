@@ -8,7 +8,7 @@ The binary is `enso-server`; the command is `enso`.
 ```sh
 enso run --bg --name demo -- sh    # start a program in a terminal that stays
 enso ls                            # what is running
-enso attach demo                   # take it over; ctrl+\ detaches
+enso read demo                     # its screen and history
 ```
 
 `enso --help` lists everything.

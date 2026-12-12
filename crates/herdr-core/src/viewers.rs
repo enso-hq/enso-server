@@ -42,6 +42,8 @@ pub struct Viewer {
     /// An unfinished sequence exceeded continuation tracking; skip its tail.
     pub(crate) recovering: bool,
     answers: crate::relay::Answers,
+    /// The terminal this viewer runs in, when it is `enso attach` inside one.
+    pub(crate) from: Option<u32>,
 }
 
 #[derive(Deserialize)]
@@ -130,6 +132,7 @@ impl Core {
             display: req.display,
             recovering,
             answers: Default::default(),
+            from: None,
         });
         if claim {
             self.apply_size(&mut st, id, index);
