@@ -5,7 +5,7 @@ mod common;
 use common::framed::Viewer;
 use common::holder::{raw_hello, raw_holder, raw_send, raw_spawn};
 use common::{Session, get, pid_alive, text, wait_until};
-use herdr_core::{holder_proto as proto, wire};
+use enso_server::{holder_proto as proto, wire};
 use serde_json::json;
 use std::os::fd::AsRawFd;
 use std::os::unix::net::UnixStream;

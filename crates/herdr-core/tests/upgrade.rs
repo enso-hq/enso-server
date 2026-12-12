@@ -1,7 +1,7 @@
 //! An update never breaks anything: terminals started by the previous release
 //! keep running, stay readable and typeable after the swap, and machines on
 //! different releases keep talking. Needs the previous release's binary in
-//! HC_OLD_BIN (scripts/upgrade-test.sh builds it); skipped without one.
+//! ENSO_OLD_BIN (scripts/upgrade-test.sh builds it); skipped without one.
 
 #![cfg(unix)] // Windows: tests/windows.rs
 
@@ -12,12 +12,12 @@ use serde_json::Value;
 
 #[test]
 fn draft_handover_works_with_a_previous_core_in_both_directions() {
-    let Some(old) = std::env::var_os("HC_OLD_BIN").map(std::path::PathBuf::from) else {
-        eprintln!("skipped: no HC_OLD_BIN (run scripts/upgrade-test.sh <previous release>)");
+    let Some(old) = std::env::var_os("ENSO_OLD_BIN").map(std::path::PathBuf::from) else {
+        eprintln!("skipped: no ENSO_OLD_BIN (run scripts/upgrade-test.sh <previous release>)");
         return;
     };
     let mut s = Session::new();
-    s.env.extend([("HC_QUIET_MS".into(), "0".into()), ("HC_DRAFT_MS".into(), "60000".into())]);
+    s.env.extend([("ENSO_QUIET_MS".into(), "0".into()), ("ENSO_DRAFT_MS".into(), "60000".into())]);
     install(&mut s, std::path::Path::new(BIN));
     let t = start(&s, &["sh", "-c", BYTES]);
     let mut person = common::framed::Viewer::attach(&s, &t, 80, 24, serde_json::json!({}));
@@ -37,54 +37,54 @@ fn draft_handover_works_with_a_previous_core_in_both_directions() {
 
 #[test]
 fn an_old_retained_holder_restores_the_new_cores_environment_after_raw_restart() {
-    let Some(old) = std::env::var_os("HC_OLD_BIN").map(std::path::PathBuf::from) else {
-        eprintln!("skipped: no HC_OLD_BIN (run scripts/upgrade-test.sh <previous release>)");
+    let Some(old) = std::env::var_os("ENSO_OLD_BIN").map(std::path::PathBuf::from) else {
+        eprintln!("skipped: no ENSO_OLD_BIN (run scripts/upgrade-test.sh <previous release>)");
         return;
     };
     let mut s = Session::new();
-    s.env.push(("HC_RESTART_VALUE".into(), "old-holder".into()));
-    s.env.push(("HC_HOLDER_GRACE_MS".into(), "100".into()));
+    s.env.push(("ENSO_RESTART_VALUE".into(), "old-holder".into()));
+    s.env.push(("ENSO_HOLDER_GRACE_MS".into(), "100".into()));
     install(&mut s, &old);
     let terminal = start(&s, &["sh", "-c", "echo ready; while read line; do echo got-$line; done"]);
     says(&s, &terminal, "ready");
     install(&mut s, std::path::Path::new(BIN));
-    s.env.retain(|(key, _)| key != "HC_RESTART_VALUE");
-    s.env.push(("HC_RESTART_VALUE".into(), "saved-core".into()));
+    s.env.retain(|(key, _)| key != "ENSO_RESTART_VALUE");
+    s.env.push(("ENSO_RESTART_VALUE".into(), "saved-core".into()));
     let pid = s.json(&["server", "restart"])["pid"].clone();
     // A previous release that saves its environment hands "old-holder" on;
     // older ones give the new core the updater's "saved-core". Either way, the
     // raw restart below must keep what this core has now.
-    let before = s.hc(&["exec", "printf '%s' \"$HC_RESTART_VALUE\""]);
+    let before = s.enso(&["exec", "printf '%s' \"$ENSO_RESTART_VALUE\""]);
     assert!(before.status.success(), "{before:?}");
     let expected = String::from_utf8_lossy(&before.stdout).into_owned();
     let reply = s.connect().call(1, "server.restart", serde_json::json!({}));
     assert!(reply.get("error").is_none(), "{reply}");
     // No autostarting CLI: only the released holder can launch the successor.
     wait_until("old holder launches the new executable", || {
-        let Ok(stream) = herdr_core::platform::connect(&s.socket()) else { return false };
-        herdr_core::client::call(&stream, "server.status", serde_json::json!({}))
+        let Ok(stream) = enso_server::platform::connect(&s.socket()) else { return false };
+        enso_server::client::call(&stream, "server.status", serde_json::json!({}))
             .is_ok_and(|status| status["pid"] != pid)
     });
-    let out = s.hc(&["exec", "printf '%s' \"$HC_RESTART_VALUE\""]);
+    let out = s.enso(&["exec", "printf '%s' \"$ENSO_RESTART_VALUE\""]);
     assert!(out.status.success(), "{out:?}");
     assert_eq!(String::from_utf8_lossy(&out.stdout), expected);
     s.json(&["send", &terminal, "after"]);
     says(&s, &terminal, "got-after");
 }
 
-/// Puts `bin` in place as this session's `herdr-core` (a rename, as an update does).
+/// Puts `bin` in place as this session's `enso-server` (a rename, as an update does).
 fn install(s: &mut Session, bin: &std::path::Path) {
     let dir = s.root.join("bin");
     std::fs::create_dir_all(&dir).unwrap();
-    let tmp = dir.join("herdr-core.new");
+    let tmp = dir.join("enso-server.new");
     std::fs::copy(bin, &tmp).unwrap();
-    std::fs::rename(&tmp, dir.join("herdr-core")).unwrap();
-    s.bin = dir.join("herdr-core");
+    std::fs::rename(&tmp, dir.join("enso-server")).unwrap();
+    s.bin = dir.join("enso-server");
 }
 
-/// `hc run` as the old release starts things: it returned at once (no --bg then).
+/// `enso run` as the old release starts things: it returned at once (no --bg then).
 fn start(s: &Session, args: &[&str]) -> String {
-    let bg = String::from_utf8(s.hc(&["run", "--help"]).stdout).unwrap().contains("--bg");
+    let bg = String::from_utf8(s.enso(&["run", "--help"]).stdout).unwrap().contains("--bg");
     let run: &[&str] = if bg { &["run", "--bg"] } else { &["run"] };
     s.json(&[run, args].concat())["address"].as_str().unwrap().to_string()
 }
@@ -98,7 +98,7 @@ fn says(s: &Session, t: &str, what: &str) {
 fn a_materialized_or_replaced_executable_can_start_its_first_holder() {
     for retain_old in [true, false] {
         let mut s = Session::new();
-        s.env.push(("HC_HOLDER_GRACE_MS".into(), "100".into()));
+        s.env.push(("ENSO_HOLDER_GRACE_MS".into(), "100".into()));
         install(&mut s, std::path::Path::new(BIN));
         let pid = s.json(&["server", "status"])["pid"].clone();
         if retain_old {
@@ -129,8 +129,8 @@ fn a_materialized_or_replaced_executable_can_start_its_first_holder() {
 
 #[test]
 fn an_update_keeps_terminals_and_machines_running() {
-    let Some(old) = std::env::var_os("HC_OLD_BIN").map(std::path::PathBuf::from) else {
-        eprintln!("skipped: no HC_OLD_BIN (run scripts/upgrade-test.sh <previous release>)");
+    let Some(old) = std::env::var_os("ENSO_OLD_BIN").map(std::path::PathBuf::from) else {
+        eprintln!("skipped: no ENSO_OLD_BIN (run scripts/upgrade-test.sh <previous release>)");
         return;
     };
     let new = std::path::PathBuf::from(BIN);
@@ -139,7 +139,7 @@ fn an_update_keeps_terminals_and_machines_running() {
     install(&mut rohan, &old);
     install(&mut s, &old);
     s.env.push(fake_ssh(&s, &[("rohan", &rohan)]));
-    let help = String::from_utf8(s.hc(&["--help"]).stdout).unwrap();
+    let help = String::from_utf8(s.enso(&["--help"]).stdout).unwrap();
     let machines = help.contains("machine add");
     let old_has_put = help.contains("put <t>");
 
@@ -158,7 +158,7 @@ fn an_update_keeps_terminals_and_machines_running() {
     // This machine updates; rohan stays on the old release.
     let old_pid = s.json(&["server", "status"])["pid"].clone();
     install(&mut s, &new);
-    s.hc(&["server", "restart"]);
+    s.enso(&["server", "restart"]);
     assert_ne!(s.json(&["server", "status"])["pid"], old_pid, "a new core runs");
     let t = get(&s, &live);
     assert_eq!((t["state"].as_str(), t["name"].as_str()), (Some("live"), Some("echo")), "{t}");
@@ -173,10 +173,10 @@ fn an_update_keeps_terminals_and_machines_running() {
         wait_until("the line to the old rohan", || s.json(&["machine", "ls"])["machines"][0]["state"] == "connected");
         s.json(&["send", t, "mixed"]);
         says(&s, t, "got-mixed");
-        if !String::from_utf8(rohan.hc(&["run", "--help"]).stdout).unwrap().contains("--bg") {
-            let out = String::from_utf8(s.hc(&["run", "--on", "rohan", "echo there"]).stdout).unwrap();
+        if !String::from_utf8(rohan.enso(&["run", "--help"]).stdout).unwrap().contains("--bg") {
+            let out = String::from_utf8(s.enso(&["run", "--on", "rohan", "echo there"]).stdout).unwrap();
             assert!(
-                out.contains("not waited on") && out.contains("hc machine update rohan"),
+                out.contains("not waited on") && out.contains("enso machine update rohan"),
                 "an older side's run is named: {out}"
             );
         }
@@ -188,10 +188,10 @@ fn an_update_keeps_terminals_and_machines_running() {
         }
         // Then rohan updates too, under its running terminal.
         install(&mut rohan, &new);
-        rohan.hc(&["server", "restart"]);
+        rohan.enso(&["server", "restart"]);
         wait_until("the line back", || {
             s.json(&["machine", "ls"])["machines"][0]["state"] == "connected"
-                && s.hc(&["--json", "send", t, "both"]).status.success()
+                && s.enso(&["--json", "send", t, "both"]).status.success()
         });
         says(&s, t, "got-both");
     }

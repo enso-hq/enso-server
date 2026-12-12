@@ -14,7 +14,7 @@ fn an_up_to_date_binary_restarts_only_an_older_running_core() {
     std::fs::create_dir_all(s.root.join("core")).unwrap();
     std::fs::write(
         s.root.join("core/latest.json"),
-        json!({"version": version, "generation": herdr_core::api::GENERATION, "targets": {}}).to_string(),
+        json!({"version": version, "generation": enso_server::api::GENERATION, "targets": {}}).to_string(),
     )
     .unwrap();
     s.env.push(("HERDR_RELEASES_URL".into(), format!("file://{}", s.root.display())));
@@ -70,7 +70,7 @@ fn an_install_in_a_read_only_folder_explains_how_to_update_it() {
     let mut s = Session::new();
     let dir = s.root.join("bin");
     std::fs::create_dir(&dir).unwrap();
-    s.bin = dir.join("herdr-core");
+    s.bin = dir.join("enso-server");
     std::fs::copy(BIN, &s.bin).unwrap();
     s.env.push(("PATH".into(), format!("{}:/usr/bin:/bin", dir.display())));
     s.json(&["server", "start"]);
@@ -84,19 +84,19 @@ fn an_install_in_a_read_only_folder_explains_how_to_update_it() {
     assert!(!update.status.success());
     assert_eq!(error["error"]["kind"], "refused", "{error}");
     assert_eq!(error["error"]["message"], format!("{} isn't writable by you", dir.canonicalize().unwrap().display()));
-    assert_eq!(error["error"]["hint"], "update herdr-core the way it was installed (package manager, or sudo)");
+    assert_eq!(error["error"]["hint"], "update enso-server the way it was installed (package manager, or sudo)");
 }
 
 #[test]
 fn update_from_a_file_swaps_hc_and_keeps_everything_running() {
     let mut s = Session::new();
-    s.env.push(("HC_SESSION_VALUE".into(), "original".into()));
+    s.env.push(("ENSO_SESSION_VALUE".into(), "original".into()));
     let dir = s.root.join("bin");
     std::fs::create_dir_all(&dir).unwrap();
-    std::fs::copy(BIN, dir.join("herdr-core")).unwrap();
-    std::os::unix::fs::symlink("herdr-core", dir.join("hc")).unwrap();
+    std::fs::copy(BIN, dir.join("enso-server")).unwrap();
+    std::os::unix::fs::symlink("enso-server", dir.join("enso")).unwrap();
     s.env.push(("PATH".into(), format!("{}:/usr/bin:/bin", dir.display())));
-    s.bin = dir.join("hc"); // run as `hc`, the way people do
+    s.bin = dir.join("enso"); // run as `enso`, the way people do
     s.json(&["server", "start"]);
     let t = run(&s, &["sh", "-c", "echo before; while read l; do echo got-$l; done"]);
     let pid = s.json(&["server", "status"])["pid"].clone();
@@ -104,32 +104,32 @@ fn update_from_a_file_swaps_hc_and_keeps_everything_running() {
     let out = s
         .cmd()
         .env("NO_COLOR", "1")
-        .env("HC_SESSION_VALUE", "updater")
-        .env("HC_UPDATER_ONLY", "leaked")
+        .env("ENSO_SESSION_VALUE", "updater")
+        .env("ENSO_UPDATER_ONLY", "leaked")
         .args(["update", "--from", BIN])
         .output()
         .unwrap();
     assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
     let r: Value = serde_json::from_slice(&out.stdout).unwrap();
-    let real = std::fs::canonicalize(dir.join("herdr-core")).unwrap(); // macOS: /var is /private/var
-    assert_eq!(r["path"], real.display().to_string(), "the file hc runs from, not the link: {r}");
-    assert!(r["was"].as_str().unwrap().starts_with("hc ") && r["now"].as_str().unwrap().starts_with("hc "), "{r}");
+    let real = std::fs::canonicalize(dir.join("enso-server")).unwrap(); // macOS: /var is /private/var
+    assert_eq!(r["path"], real.display().to_string(), "the file enso runs from, not the link: {r}");
+    assert!(r["was"].as_str().unwrap().starts_with("enso ") && r["now"].as_str().unwrap().starts_with("enso "), "{r}");
     assert_eq!(r["restarted"], true);
     assert_ne!(s.json(&["server", "status"])["pid"], pid, "a new core runs");
-    assert!(dir.join("hc").is_symlink(), "the link stays a link");
+    assert!(dir.join("enso").is_symlink(), "the link stays a link");
     s.json(&["send", &t, "after"]);
     wait_until("the terminal still answers", || text(&s, &t).contains("got-after"));
-    let probe = "printf 'ENV:%s|%s|%s\\n' \"${NO_COLOR-unset}\" \"$HC_SESSION_VALUE\" \"${HC_UPDATER_ONLY-unset}\"";
-    let out = s.hc(&["run", "sh", "-c", probe]);
+    let probe = "printf 'ENV:%s|%s|%s\\n' \"${NO_COLOR-unset}\" \"$ENSO_SESSION_VALUE\" \"${ENSO_UPDATER_ONLY-unset}\"";
+    let out = s.enso(&["run", "sh", "-c", probe]);
     assert!(out.status.success());
     assert!(String::from_utf8_lossy(&out.stdout).contains("ENV:unset|original|unset"), "{out:?}");
-    let stream = herdr_core::platform::connect(&s.socket()).unwrap();
-    let terminal = herdr_core::client::call(
+    let stream = enso_server::platform::connect(&s.socket()).unwrap();
+    let terminal = enso_server::client::call(
         &stream,
         "terminal.run",
         json!({
             "argv": ["sh", "-c", probe],
-            "env": {"NO_COLOR": "1", "HC_SESSION_VALUE": "override"},
+            "env": {"NO_COLOR": "1", "ENSO_SESSION_VALUE": "override"},
         }),
     )
     .unwrap();
@@ -138,7 +138,7 @@ fn update_from_a_file_swaps_hc_and_keeps_everything_running() {
     });
 
     let older = s.root.join("older");
-    std::fs::write(&older, "#!/bin/sh\necho 'hc 0.0.1'\n").unwrap();
+    std::fs::write(&older, "#!/bin/sh\necho 'enso 0.0.1'\n").unwrap();
     std::fs::set_permissions(&older, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
     let (_, e) = s.err(&["--json", "update", "--from", older.to_str().unwrap()]);
     assert_eq!(e["error"]["kind"], "refused", "never older by accident: {e}");
@@ -157,32 +157,32 @@ fn running_the_new_binary_with_from_itself_updates_installed_hc_or_refuses() {
     let mut s = Session::new();
     let fake_bin = s.root.join("fake-bin");
     std::fs::create_dir_all(&fake_bin).unwrap();
-    let unrelated_path = fake_bin.join("hc");
-    std::fs::write(&unrelated_path, "#!/bin/sh\necho not-hc\n").unwrap();
+    let unrelated_path = fake_bin.join("enso");
+    std::fs::write(&unrelated_path, "#!/bin/sh\necho not-enso\n").unwrap();
     std::fs::set_permissions(&unrelated_path, PermissionsExt::from_mode(0o755)).unwrap();
     s.env.push(("PATH".into(), format!("{}:/usr/bin:/bin", fake_bin.display())));
 
     let installed_dir = s.root.join(".local/bin");
     std::fs::create_dir_all(&installed_dir).unwrap();
-    let unrelated_local = installed_dir.join("hc");
-    std::fs::write(&unrelated_local, "#!/bin/sh\necho also-not-hc\n").unwrap();
+    let unrelated_local = installed_dir.join("enso");
+    std::fs::write(&unrelated_local, "#!/bin/sh\necho also-not-enso\n").unwrap();
     std::fs::set_permissions(&unrelated_local, PermissionsExt::from_mode(0o755)).unwrap();
 
-    let staged = s.root.join("new/herdr-core");
+    let staged = s.root.join("new/enso-server");
     std::fs::create_dir_all(staged.parent().unwrap()).unwrap();
     std::fs::copy(BIN, &staged).unwrap();
     s.bin = staged.clone();
 
-    // Case 1: no running core and no real hc in $HOME/.local/bin -> refuses (never overwrites --from or unrelated hc).
+    // Case 1: no running core and no real enso in $HOME/.local/bin -> refuses (never overwrites --from or unrelated enso).
     let (_, refused) = s.err(&["--json", "update", "--from", staged.to_str().unwrap()]);
     assert_eq!(refused["error"]["kind"], "refused", "{refused}");
     assert!(refused["error"]["message"].as_str().unwrap().contains("refusing to replace it in place"), "{refused}");
-    assert_eq!(std::fs::read_to_string(&unrelated_path).unwrap(), "#!/bin/sh\necho not-hc\n");
-    assert_eq!(std::fs::read_to_string(&unrelated_local).unwrap(), "#!/bin/sh\necho also-not-hc\n");
+    assert_eq!(std::fs::read_to_string(&unrelated_path).unwrap(), "#!/bin/sh\necho not-enso\n");
+    assert_eq!(std::fs::read_to_string(&unrelated_local).unwrap(), "#!/bin/sh\necho also-not-enso\n");
 
     // Case 2: a core runs from a custom folder -> redirects via the running core's exe, restarts from it,
     // and deleting --from afterward does not break spawning new terminals.
-    let custom = s.root.join("custom/herdr-core");
+    let custom = s.root.join("custom/enso-server");
     std::fs::create_dir_all(custom.parent().unwrap()).unwrap();
     std::fs::copy(BIN, &custom).unwrap();
     s.bin = custom.clone();
@@ -195,18 +195,18 @@ fn running_the_new_binary_with_from_itself_updates_installed_hc_or_refuses() {
     assert_eq!(updated["restarted"], true, "{updated}");
     assert_ne!(updated["pid"], pid_before);
     assert!(staged.is_file(), "source file must remain intact");
-    assert_eq!(std::fs::read_to_string(&unrelated_path).unwrap(), "#!/bin/sh\necho not-hc\n");
-    assert_eq!(std::fs::read_to_string(&unrelated_local).unwrap(), "#!/bin/sh\necho also-not-hc\n");
+    assert_eq!(std::fs::read_to_string(&unrelated_path).unwrap(), "#!/bin/sh\necho not-enso\n");
+    assert_eq!(std::fs::read_to_string(&unrelated_local).unwrap(), "#!/bin/sh\necho also-not-enso\n");
 
     std::fs::remove_file(&staged).unwrap();
     s.bin = custom;
-    let run_out = s.hc(&["run", "sh", "-c", "echo after-delete"]);
+    let run_out = s.enso(&["run", "sh", "-c", "echo after-delete"]);
     assert!(run_out.status.success(), "{}", String::from_utf8_lossy(&run_out.stderr));
     assert!(String::from_utf8_lossy(&run_out.stdout).contains("after-delete"));
     s.json(&["server", "stop"]);
 
-    // Case 3: core stopped, real hc exists in $HOME/.local/bin -> updates that binary and starts core from it.
-    let installed = installed_dir.join("herdr-core");
+    // Case 3: core stopped, real enso exists in $HOME/.local/bin -> updates that binary and starts core from it.
+    let installed = installed_dir.join("enso-server");
     std::fs::copy(BIN, &installed).unwrap();
     std::fs::copy(BIN, &staged).unwrap();
     s.bin = staged.clone();
@@ -215,7 +215,7 @@ fn running_the_new_binary_with_from_itself_updates_installed_hc_or_refuses() {
     assert_eq!(updated["restarted"], false, "{updated}");
     std::fs::remove_file(&staged).unwrap();
     s.bin = installed;
-    let run_out = s.hc(&["run", "sh", "-c", "echo after-stopped-update"]);
+    let run_out = s.enso(&["run", "sh", "-c", "echo after-stopped-update"]);
     assert!(run_out.status.success(), "{}", String::from_utf8_lossy(&run_out.stderr));
     assert!(String::from_utf8_lossy(&run_out.stdout).contains("after-stopped-update"));
 }

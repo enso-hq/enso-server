@@ -212,13 +212,13 @@ mod tests {
 
     #[test]
     fn powershell_resume_quotes_both_paths_as_literals() {
-        let helper = Path::new(r"C:\O'Name\hc.exe");
+        let helper = Path::new(r"C:\O'Name\enso.exe");
         let file = Path::new(r"C:\‘folder’\$x.json");
         let argv = resume_shell(&["pwsh.exe".into()], helper, file, false).unwrap();
         assert_eq!(&argv[..3], ["pwsh.exe", "-NoExit", "-Command"]);
         assert_eq!(
             argv[3].strip_prefix(PROMPT_HOOK),
-            Some(r"; & 'C:\O''Name\hc.exe' __resume 'C:\‘‘folder’’\$x.json'")
+            Some(r"; & 'C:\O''Name\enso.exe' __resume 'C:\‘‘folder’’\$x.json'")
         );
     }
 }

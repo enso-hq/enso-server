@@ -178,9 +178,9 @@ impl Line {
                     "unavailable",
                     format!("{machine} didn't answer within {} s", deadline.as_secs()),
                     if method == "terminal.send" {
-                        "it may still have been typed; check with hc read before retrying"
+                        "it may still have been typed; check with enso read before retrying"
                     } else {
-                        "it may be busy or stuck; hc machine ls shows its line"
+                        "it may be busy or stuck; enso machine ls shows its line"
                     },
                 )
             })?,
@@ -215,7 +215,7 @@ pub enum LineState {
     NeedsLogin {
         since_ms: u64,
     },
-    /// Its hc speaks another protocol generation.
+    /// Its enso speaks another protocol generation.
     NeedsUpdate {
         since_ms: u64,
     },
@@ -288,7 +288,7 @@ const NETWORK_RECONNECT_JITTER_MS: u64 = 60_000;
 const NETWORK_FALLBACK_INTERVAL: u32 = 6;
 
 fn reconnect_max_override() -> Option<Duration> {
-    std::env::var("HC_RECONNECT_MS").ok().and_then(|v| v.parse().ok()).map(Duration::from_millis)
+    std::env::var("ENSO_RECONNECT_MS").ok().and_then(|v| v.parse().ok()).map(Duration::from_millis)
 }
 
 fn reconnect_max() -> Duration {

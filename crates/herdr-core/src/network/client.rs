@@ -327,7 +327,7 @@ impl HttpClient {
             .uri(&uri_path)
             .header(hyper::header::HOST, &self.base.host_header)
             .header(hyper::header::CONNECTION, "close")
-            .header(hyper::header::USER_AGENT, concat!("herdr-core/", env!("CARGO_PKG_VERSION")));
+            .header(hyper::header::USER_AGENT, concat!("enso-server/", env!("CARGO_PKG_VERSION")));
         if is_post {
             builder = builder.header(hyper::header::CONTENT_TYPE, "application/json");
         }
@@ -911,8 +911,8 @@ mod tests {
             ),
             (
                 409,
-                br#"{"error":{"kind":"conflict","message":"invite this device with hc invite --admin"}}"#,
-                ClientError::Conflict("invite this device with hc invite --admin".into()),
+                br#"{"error":{"kind":"conflict","message":"invite this device with enso invite --admin"}}"#,
+                ClientError::Conflict("invite this device with enso invite --admin".into()),
             ),
             (
                 404,

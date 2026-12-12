@@ -15,7 +15,7 @@ pub(crate) use graphics::Answers;
 
 /// How long DA1 and `0n` wait behind an image for a viewer's answer.
 pub fn image_answer_wait() -> Duration {
-    crate::input::env_ms("HC_IMAGE_ANSWER_MS", 100)
+    crate::input::env_ms("ENSO_IMAGE_ANSWER_MS", 100)
 }
 
 const ESC: u8 = 0x1b;

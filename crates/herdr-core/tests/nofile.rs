@@ -25,13 +25,13 @@ fn low_nofile_startup_can_hold_one_hundred_terminals() {
     }
     let out = cmd.output().unwrap();
     if !out.status.success() {
-        eprintln!("core log: {:?}", std::fs::read_to_string(s.root.join("state/herdr-core/test/core.log")));
+        eprintln!("core log: {:?}", std::fs::read_to_string(s.root.join("state/enso-server/test/core.log")));
     }
     assert!(out.status.success(), "{out:?}");
     let status: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
     let pid = status["pid"].as_u64().unwrap();
     for n in 0..100 {
-        let out = s.hc(&["run", "--bg", "sleep", "600"]);
+        let out = s.enso(&["run", "--bg", "sleep", "600"]);
         if n % 10 == 0 || !out.status.success() {
             let fds = std::fs::read_dir(format!("/proc/{pid}/fd")).map(|fds| fds.count()).ok();
             let opened = n + usize::from(out.status.success());
@@ -41,7 +41,7 @@ fn low_nofile_startup_can_hold_one_hundred_terminals() {
         }
         assert!(out.status.success(), "terminal {} failed: {}", n + 1, String::from_utf8_lossy(&out.stderr));
     }
-    let out = s.hc(&["exec", "sh", "-c", "ulimit -Sn"]);
+    let out = s.enso(&["exec", "sh", "-c", "ulimit -Sn"]);
     assert!(out.status.success(), "{out:?}");
     let limit: u64 = String::from_utf8(out.stdout).unwrap().trim().parse().unwrap();
     eprintln!("program inherited NOFILE={limit}");

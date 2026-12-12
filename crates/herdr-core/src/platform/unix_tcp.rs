@@ -15,7 +15,7 @@ use std::time::{Duration, Instant};
 use tokio::net::tcp::{OwnedReadHalf, OwnedWriteHalf};
 use tokio::sync::{Semaphore, mpsc};
 
-const ENDPOINT_PREFIX: &str = "hc-tcp1 ";
+const ENDPOINT_PREFIX: &str = "enso-tcp1 ";
 const MAX_ENDPOINT_BYTES: usize = 128;
 const HANDSHAKE_MAGIC: [u8; 4] = *b"HCT1";
 const SERVER_TAG: &[u8] = b"herdr-local-tcp/1 server\0";
@@ -26,7 +26,7 @@ const MAX_HANDSHAKES: usize = 32;
 const ACCEPT_QUEUE: usize = 64;
 
 pub(super) fn force_tcp() -> bool {
-    std::env::var_os("HC_TRANSPORT").is_some_and(|v| v == "tcp")
+    std::env::var_os("ENSO_TRANSPORT").is_some_and(|v| v == "tcp")
 }
 
 pub(super) fn should_fallback(error: &io::Error) -> bool {
@@ -129,7 +129,7 @@ fn write_endpoint(path: &Path, port: u16, secret: &[u8; 32], replace: bool) -> i
     let parent = validate_parent_dir(path)?;
     let mut suffix = [0u8; 8];
     fill_random(&mut suffix)?;
-    let tmp = parent.join(format!(".hc-ep.{}.{}", std::process::id(), encode_hex(&suffix)));
+    let tmp = parent.join(format!(".enso-ep.{}.{}", std::process::id(), encode_hex(&suffix)));
     let mut file = std::fs::OpenOptions::new()
         .write(true)
         .create_new(true)
@@ -445,7 +445,7 @@ mod tests {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
     fn test_dir(name: &str) -> PathBuf {
-        let dir = crate::test_tmp().join(format!("hc-tcp-{name}-{}", crate::platform::random_hex()));
+        let dir = crate::test_tmp().join(format!("enso-tcp-{name}-{}", crate::platform::random_hex()));
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700)).unwrap();
         dir

@@ -38,7 +38,7 @@ fn independent(s: &Session, pid: i64) -> bool {
     if coalition(pid) != coalition(std::process::id() as i64) {
         return true;
     }
-    let log = std::fs::read_to_string(s.root.join("state/herdr-core/test/core.log")).unwrap_or_default();
+    let log = std::fs::read_to_string(s.root.join("state/enso-server/test/core.log")).unwrap_or_default();
     if log.contains("launchctl bootstrap")
         && ["Operation not permitted", "Not privileged", "Permission denied"].iter().any(|error| log.contains(error))
     {
@@ -53,7 +53,12 @@ fn executable_has_bound_core_identity_and_usage_descriptions() {
     let output = Command::new("/usr/bin/otool").args(["-P", BIN]).output().unwrap();
     assert!(output.status.success(), "{output:?}");
     let plist = String::from_utf8(output.stdout).unwrap();
-    for value in ["dev.herdr.core", "Herdr Core", "NSLocalNetworkUsageDescription", "NSAppleEventsUsageDescription"] {
+    for value in [
+        "com.amanchaudhary.enso.server",
+        "Enso Server",
+        "NSLocalNetworkUsageDescription",
+        "NSAppleEventsUsageDescription",
+    ] {
         assert!(plist.contains(value), "{plist}");
     }
     assert!(!plist.contains("@VERSION@"), "{plist}");
@@ -74,21 +79,21 @@ fn launchd_core_and_program_survive_the_launcher_and_leave_no_job() {
     if !independent(&s, core) {
         return;
     }
-    let meta = std::fs::metadata(s.root.join("state/herdr-core/test/core.log")).unwrap();
+    let meta = std::fs::metadata(s.root.join("state/enso-server/test/core.log")).unwrap();
     assert_eq!(meta.uid(), unsafe { libc::getuid() }, "first log belongs to the caller");
     let jobs = Command::new("/bin/launchctl").arg("list").output().unwrap();
     assert!(
-        !String::from_utf8_lossy(&jobs.stdout).contains(&format!("dev.herdr.core.{launcher}.")),
+        !String::from_utf8_lossy(&jobs.stdout).contains(&format!("com.amanchaudhary.enso.server.{launcher}.")),
         "one-shot job removed"
     );
 
     let id = run(
         &s,
-        &["sh", "-c", "printf '%s %s %s\\n' $$ \"${HC_LAUNCHD_DETACH-unset}\" \"$XPC_SERVICE_NAME\"; exec sleep 300"],
+        &["sh", "-c", "printf '%s %s %s\\n' $$ \"${ENSO_LAUNCHD_DETACH-unset}\" \"$XPC_SERVICE_NAME\"; exec sleep 300"],
     );
     let mut line = String::new();
     wait_until("program output", || {
-        line = String::from_utf8(s.hc(&["read", &id]).stdout).unwrap();
+        line = String::from_utf8(s.enso(&["read", &id]).stdout).unwrap();
         line.contains("unset 0")
     });
     let program: i64 = line.split_whitespace().next().unwrap().parse().unwrap();
@@ -116,7 +121,7 @@ fn launchd_core_registers_the_host_shutdown_watch() {
     if !independent(&s, core) {
         return;
     }
-    let log = std::fs::read_to_string(s.root.join("state/herdr-core/test/core.log")).unwrap();
+    let log = std::fs::read_to_string(s.root.join("state/enso-server/test/core.log")).unwrap();
     assert!(!log.contains("cannot watch host shutdown"), "{log}");
 }
 
@@ -128,7 +133,7 @@ fn a_direct_serve_from_an_old_launcher_relaunches_before_taking_the_lock() {
     let s = Session::new();
     // An old binary may have passed an earlier fallback marker on. It is
     // scoped to its original launcher, not permission to skip future escapes.
-    let mut launcher = s.cmd().env("HC_LAUNCHD_DIRECT", "0").arg("serve").spawn().unwrap();
+    let mut launcher = s.cmd().env("ENSO_LAUNCHD_DIRECT", "0").arg("serve").spawn().unwrap();
     wait_until("core listening", || s.connect_ok());
     let pid = s.json(&["server", "status"])["pid"].as_i64().unwrap();
     if !independent(&s, pid) {
@@ -149,7 +154,7 @@ fn launchd_preserves_environment_bytes_and_hard_file_limit_without_its_own_varia
     let mut cmd = s.cmd();
     cmd.args(["server", "start"])
         .env("LESS_TERMCAP_md", "\x1b[1m\r")
-        .env("HC_TEST_NONUTF8", OsString::from_vec(vec![0xff]));
+        .env("ENSO_TEST_NONUTF8", OsString::from_vec(vec![0xff]));
     let limit = libc::rlimit { rlim_cur: 512, rlim_max: 1024 };
     unsafe {
         cmd.pre_exec(move || {
@@ -165,7 +170,7 @@ fn launchd_preserves_environment_bytes_and_hard_file_limit_without_its_own_varia
     if !independent(&s, status["pid"].as_i64().unwrap()) {
         return;
     }
-    let out = s.hc(&["exec", "sh", "-c", "ulimit -Sn; ulimit -Hn; printf '%s' \"$LESS_TERMCAP_md\"; printf '\\n%s %s %s' \"${HC_LAUNCHD_DETACH-unset}\" \"${HC_LAUNCHD_DIRECT-unset}\" \"$XPC_SERVICE_NAME\""]);
+    let out = s.enso(&["exec", "sh", "-c", "ulimit -Sn; ulimit -Hn; printf '%s' \"$LESS_TERMCAP_md\"; printf '\\n%s %s %s' \"${ENSO_LAUNCHD_DETACH-unset}\" \"${ENSO_LAUNCHD_DIRECT-unset}\" \"$XPC_SERVICE_NAME\""]);
     assert!(out.status.success(), "{out:?}");
     assert_eq!(out.stdout, b"1024\n1024\n\x1b[1m\r\nunset unset 0");
 }
@@ -224,7 +229,7 @@ fn resource_limits_survive_launchd_except_the_raised_nofile_soft_limit() {
     if !independent(&s, status["pid"].as_i64().unwrap()) {
         return;
     }
-    let out = s.hc(&[
+    let out = s.enso(&[
         "exec",
         "python3",
         "-c",
@@ -248,11 +253,11 @@ fn resource_limits_survive_launchd_except_the_raised_nofile_soft_limit() {
 #[test]
 fn serve_help_does_not_start_a_core_and_leading_global_options_still_escape() {
     let s = Session::new();
-    let out = s.hc(&["serve", "--help"]);
+    let out = s.enso(&["serve", "--help"]);
     assert!(out.status.success(), "{out:?}");
     assert!(String::from_utf8_lossy(&out.stdout).contains("Usage:"), "{out:?}");
     assert!(!s.socket().exists(), "help must not start a core");
-    let out = s.hc(&["serve", "--not-a-real-flag"]);
+    let out = s.enso(&["serve", "--not-a-real-flag"]);
     assert!(!out.status.success());
     assert!(!s.socket().exists(), "invalid arguments must not start a core");
     if !gui() {
@@ -275,7 +280,7 @@ fn ssh_starts_directly_without_an_app_lifetime_warning() {
     s.env.push(("SSH_CONNECTION".into(), "test".into()));
     let pid = s.json(&["server", "status"])["pid"].as_i64().unwrap();
     assert_eq!(coalition(pid), coalition(std::process::id() as i64));
-    let log = std::fs::read_to_string(s.root.join("state/herdr-core/test/core.log")).unwrap();
+    let log = std::fs::read_to_string(s.root.join("state/enso-server/test/core.log")).unwrap();
     assert!(!log.contains("launchd startup failed"), "{log}");
 }
 
@@ -288,7 +293,7 @@ fn launchd_failure_logs_once_and_preserves_direct_start() {
     assert!(out.status.success(), "{out:?}");
     let status: Value = serde_json::from_slice(&out.stdout).unwrap();
     assert_eq!(coalition(status["pid"].as_i64().unwrap()), coalition(std::process::id() as i64));
-    let log = std::fs::read_to_string(s.root.join("state/herdr-core/test/core.log")).unwrap();
+    let log = std::fs::read_to_string(s.root.join("state/enso-server/test/core.log")).unwrap();
     assert_eq!(log.matches("launchd startup failed; starting directly").count(), 1, "{log}");
     assert!(log.contains("XML control character"), "{log}");
 }
@@ -298,12 +303,12 @@ fn an_old_core_hands_over_to_an_independent_fixed_core() {
     if !gui() {
         return;
     }
-    let Some(old) = std::env::var_os("HC_OLD_BIN") else {
-        eprintln!("skipping: no HC_OLD_BIN");
+    let Some(old) = std::env::var_os("ENSO_OLD_BIN") else {
+        eprintln!("skipping: no ENSO_OLD_BIN");
         return;
     };
     let mut s = Session::new();
-    let bin = s.root.join(".local/bin/herdr-core");
+    let bin = s.root.join(".local/bin/enso-server");
     std::fs::create_dir_all(bin.parent().unwrap()).unwrap();
     std::fs::copy(&old, &bin).unwrap();
     s.bin = bin;
@@ -312,8 +317,8 @@ fn an_old_core_hands_over_to_an_independent_fixed_core() {
     let old_pid = s.json(&["server", "status"])["pid"].as_i64().unwrap();
     // The updater AND the serving core here are still the installed baseline.
     // The old CLI remembers this install path, replaces itself, then starts
-    // the new `serve` directly, exactly as Herdr.app's hc update does.
-    let out = s.hc(&["update", "--from", BIN]);
+    // the new `serve` directly, exactly as Herdr.app's enso update does.
+    let out = s.enso(&["update", "--from", BIN]);
     assert!(out.status.success(), "{out:?}");
     wait_until("replacement core", || s.connect_ok() && s.json(&["server", "status"])["pid"].as_i64() != Some(old_pid));
     let pid = s.json(&["server", "status"])["pid"].as_i64().unwrap();

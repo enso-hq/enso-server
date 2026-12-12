@@ -4,7 +4,7 @@ use super::{
 };
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use herdr_core::network::chain::{self, ChainEntry, NetworkState, clock, hex_decode_32, hex_decode_64, hex_encode};
+use enso_server::network::chain::{self, ChainEntry, NetworkState, clock, hex_decode_32, hex_decode_64, hex_encode};
 use http_body_util::BodyExt;
 use hyper::body::Incoming;
 use hyper::{Method, Request, Response, StatusCode, header};

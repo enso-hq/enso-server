@@ -184,7 +184,7 @@ fn invite_roundtrip_and_invariants() {
     let (head, tail) = encoded.split_at(encoded.len() / 2);
     assert_eq!(Invite::decode(&format!("{encoded}\nExpires in 10m")).unwrap(), hosted);
     assert_eq!(
-        Invite::decode(&format!("Run 'hc join' on the other device:\n  {head}\n{tail}\n\nTerminal is too small"))
+        Invite::decode(&format!("Run 'enso join' on the other device:\n  {head}\n{tail}\n\nTerminal is too small"))
             .unwrap(),
         hosted
     );

@@ -76,7 +76,7 @@ pub(super) fn version() -> u32 {
     })
 }
 
-const NO_MANAGER: &str = "hc: no systemd user manager here: the core ends with whatever started it";
+const NO_MANAGER: &str = "enso: no systemd user manager here: the core ends with whatever started it";
 
 /// Starts `cmd` as a user service with stderr appended to `log`. None: no
 /// user manager here, start it the plain way.
@@ -93,7 +93,7 @@ pub fn spawn(cmd: &Command, log: &Path, clean: bool) -> Option<io::Result<()>> {
     let guarded = match ensure_shutdown_guard(&run, log) {
         Ok(()) => true,
         Err(e) => {
-            eprintln!("hc: {e}; starting without shutdown ordering");
+            eprintln!("enso: {e}; starting without shutdown ordering");
             false
         }
     };
@@ -116,7 +116,7 @@ pub fn spawn(cmd: &Command, log: &Path, clean: bool) -> Option<io::Result<()>> {
         unset.extend(super::SESSION_PATHS.iter().copied().filter(|key| !env.contains_key(*key)));
     }
     let args: Vec<&OsStr> = cmd.get_args().collect();
-    let name = format!("hc-{}-{}", args.first().and_then(|a| a.to_str()).unwrap_or("run"), &super::random_hex()[..8]);
+    let name = format!("enso-{}-{}", args.first().and_then(|a| a.to_str()).unwrap_or("run"), &super::random_hex()[..8]);
     let here = std::env::current_dir().ok().filter(|d| d.is_dir()).unwrap_or_else(|| PathBuf::from("/"));
     let version = version();
     let dir = match write_environment(&run, &name, &env) {
@@ -160,7 +160,7 @@ fn shutdown_guard(log: &Path) -> String {
         .as_encoded_bytes()
         .iter()
         .fold(0xcbf29ce484222325u64, |hash, byte| (hash ^ u64::from(*byte)).wrapping_mul(0x100000001b3));
-    format!("hc-shutdown-{hash:016x}.service")
+    format!("enso-shutdown-{hash:016x}.service")
 }
 
 fn ensure_shutdown_guard(run: &Path, log: &Path) -> io::Result<()> {
@@ -243,7 +243,7 @@ pub(super) fn service_env(mut env: BTreeMap<String, String>) -> BTreeMap<String,
     env
 }
 
-/// systemd-run's arguments for one hc service, without environment values.
+/// systemd-run's arguments for one enso service, without environment values.
 /// OOMPolicy: a program killed for memory must not stop the whole service.
 /// No ManagedOOMPreference: systemd rewrites its cgroup xattr on every property
 /// change, and uresourced < 0.5.5 answers each rewrite with another change,
@@ -435,7 +435,7 @@ fn linger() {
 }
 
 fn enable_linger(mut command: Command, user: String) -> io::Result<std::thread::JoinHandle<()>> {
-    std::thread::Builder::new().name("hc-linger".into()).spawn(move || {
+    std::thread::Builder::new().name("enso-linger".into()).spawn(move || {
         let enabled = command
             .args(["--no-ask-password", "enable-linger", "--", &user])
             .stdin(Stdio::null())
@@ -445,10 +445,10 @@ fn enable_linger(mut command: Command, user: String) -> io::Result<std::thread::
             .is_ok_and(|s| s.success());
         LINGER_CHANGED.notify_one();
         if enabled {
-            eprintln!("hc: turned on linger for {user}, so the core outlives your logins");
+            eprintln!("enso: turned on linger for {user}, so the core outlives your logins");
         } else {
             eprintln!(
-                "hc: the core may stop when your last login ends; `sudo loginctl enable-linger -- {user}` keeps it"
+                "enso: the core may stop when your last login ends; `sudo loginctl enable-linger -- {user}` keeps it"
             );
         }
     })
@@ -568,7 +568,7 @@ mod tests {
 
     #[test]
     fn linger_marker_is_rechecked_after_admin_changes() {
-        let root = std::env::temp_dir().join(format!("hc-linger-{}", super::super::random_hex()));
+        let root = std::env::temp_dir().join(format!("enso-linger-{}", super::super::random_hex()));
         std::fs::create_dir_all(&root).unwrap();
         assert_eq!(super::linger_enabled(&root, "test"), Some(false));
         std::fs::write(root.join("test"), "").unwrap();
@@ -580,7 +580,7 @@ mod tests {
 
     #[test]
     fn escaped_account_marker_is_rechecked() {
-        let root = std::env::temp_dir().join(format!("hc-linger-{}", super::super::random_hex()));
+        let root = std::env::temp_dir().join(format!("enso-linger-{}", super::super::random_hex()));
         std::fs::create_dir_all(&root).unwrap();
         let user = "DOMAIN\\o'né";
         let marker = root.join(r"DOMAIN\\o\'n\303\251");
@@ -594,7 +594,7 @@ mod tests {
 
     #[tokio::test(flavor = "current_thread")]
     async fn stalled_policy_query_does_not_block_and_is_reaped() {
-        let directory = Path::new("/var/tmp").join(format!("hc-policy-{}", super::super::random_hex()));
+        let directory = Path::new("/var/tmp").join(format!("enso-policy-{}", super::super::random_hex()));
         std::fs::create_dir(&directory).unwrap();
         let pid_file = directory.join("pid");
         use std::os::unix::fs::PermissionsExt;
@@ -643,7 +643,7 @@ mod tests {
         let mut command = Command::new("/bin/sh");
         command.args(["-c", "sleep 1"]);
         let start = std::time::Instant::now();
-        let worker = super::enable_linger(command, "hc-test".into()).unwrap();
+        let worker = super::enable_linger(command, "enso-test".into()).unwrap();
         let elapsed = start.elapsed();
         worker.join().unwrap();
         assert!(elapsed < std::time::Duration::from_millis(500), "loginctl blocked startup");
@@ -651,22 +651,22 @@ mod tests {
 
     #[test]
     fn missing_loginctl_is_best_effort() {
-        let worker = super::enable_linger(Command::new("/no-such-hc-test-loginctl"), "hc-test".into()).unwrap();
+        let worker = super::enable_linger(Command::new("/no-such-enso-test-loginctl"), "enso-test".into()).unwrap();
         worker.join().unwrap();
     }
 
     #[test]
     fn a_service_keeps_the_callers_paths_but_not_its_ssh_login() {
         let ssh = super::service_env(map(&[
-            ("HC_SESSION", "dev"),
+            ("ENSO_SESSION", "dev"),
             ("PATH", "/home/u/.local/bin"),
             ("SSH_CONNECTION", "100.1.1.1 1 100.2.2.2 22"),
             ("SSH_AUTH_SOCK", "/tmp/ssh-x/agent.1"),
             ("INVOCATION_ID", "abc"),
-            ("RUNTIME_DIRECTORY", "/run/user/1/hc-serve-12345678"),
+            ("RUNTIME_DIRECTORY", "/run/user/1/enso-serve-12345678"),
             ("BASH_FUNC_f%%", "() { :; }"),
         ]));
-        assert_eq!(ssh.keys().collect::<Vec<_>>(), ["HC_SESSION", "PATH"]);
+        assert_eq!(ssh.keys().collect::<Vec<_>>(), ["ENSO_SESSION", "PATH"]);
         let desktop = super::service_env(map(&[("DISPLAY", ":0"), ("PATH", "/usr/bin")]));
         assert!(desktop.contains_key("DISPLAY"), "a desktop that doesn't tell systemd keeps its display");
     }
@@ -675,9 +675,9 @@ mod tests {
     fn a_service_command_line_holds_no_values_and_no_expansions() {
         let socket = OsStr::new("/run/${USER}.sock");
         let args = super::unit_args(
-            "hc-hold-1",
-            Path::new("/run/user/1/hc-hold-1/environment"),
-            &["HC_SCOPE"],
+            "enso-hold-1",
+            Path::new("/run/user/1/enso-hold-1/environment"),
+            &["ENSO_SCOPE"],
             Path::new("/s/x.log"),
             Path::new("/"),
             259,
@@ -685,11 +685,11 @@ mod tests {
         let args: Vec<String> = args.iter().map(|a| a.to_string_lossy().into_owned()).collect();
         assert!(!args.iter().any(|a| a.contains("secret-canary")), "{args:?}");
         for want in [
-            "EnvironmentFile=/run/user/1/hc-hold-1/environment",
-            "RuntimeDirectory=hc-hold-1",
+            "EnvironmentFile=/run/user/1/enso-hold-1/environment",
+            "RuntimeDirectory=enso-hold-1",
             "RuntimeDirectoryMode=0700",
             "RuntimeDirectoryPreserve=restart",
-            "UnsetEnvironment=HC_SCOPE",
+            "UnsetEnvironment=ENSO_SCOPE",
             "OOMPolicy=continue",
             "WorkingDirectory=/",
             "--service-type=exec",
@@ -704,8 +704,8 @@ mod tests {
     #[test]
     fn el8_services_keep_the_callers_directory_without_newer_options() {
         let args = super::unit_args(
-            "hc-serve-1",
-            Path::new("/run/user/1/hc-serve-1/environment"),
+            "enso-serve-1",
+            Path::new("/run/user/1/enso-serve-1/environment"),
             &[],
             Path::new("/s/x.log"),
             Path::new("/home/user/my project/a%hb"),
@@ -727,25 +727,25 @@ mod tests {
     fn restart_unsets_each_environment_name_only_once() {
         for systemd_version in [239, 252] {
             let unit_arguments = super::unit_args(
-                "hc-serve-1",
-                Path::new("/run/user/1/hc-serve-1/environment"),
-                &["SSH_CONNECTION", "HC_SCOPE", "SSH_CONNECTION", "HC_SCOPE"],
+                "enso-serve-1",
+                Path::new("/run/user/1/enso-serve-1/environment"),
+                &["SSH_CONNECTION", "ENSO_SCOPE", "SSH_CONNECTION", "ENSO_SCOPE"],
                 Path::new("/s/x.log"),
                 Path::new("/"),
                 systemd_version,
             );
-            assert!(unit_arguments.contains(&"UnsetEnvironment=HC_SCOPE SSH_CONNECTION".into()));
+            assert!(unit_arguments.contains(&"UnsetEnvironment=ENSO_SCOPE SSH_CONNECTION".into()));
         }
     }
 
     #[test]
     fn newer_systemd_keeps_direct_exec_and_append_logging() {
-        let mut core_command = Command::new("/bin/hc");
+        let mut core_command = Command::new("/bin/enso");
         core_command.args(["serve", "--socket", "/run/${USER}.sock"]);
         for systemd_version in [240, 243, 259] {
             let unit_arguments = super::unit_args(
-                "hc-serve-1",
-                Path::new("/run/user/1/hc-serve-1/environment"),
+                "enso-serve-1",
+                Path::new("/run/user/1/enso-serve-1/environment"),
                 &[],
                 Path::new("/s/x.log"),
                 Path::new("/"),
@@ -756,7 +756,7 @@ mod tests {
             assert_eq!(unit_arguments.contains(&"OOMPolicy=continue".into()), systemd_version >= 243);
             assert_eq!(
                 super::service_command_args(&core_command, Path::new("/s/x.log"), systemd_version),
-                ["/bin/hc", "serve", "--socket", "/run/${USER}.sock"].map(std::ffi::OsString::from),
+                ["/bin/enso", "serve", "--socket", "/run/${USER}.sock"].map(std::ffi::OsString::from),
             );
         }
     }
@@ -764,7 +764,7 @@ mod tests {
     #[test]
     fn older_systemd_appends_logs_without_changing_the_main_pid() {
         use std::os::unix::fs::DirBuilderExt;
-        let test_directory = crate::test_tmp().join(format!("hc-legacy-log-{}", super::super::random_hex()));
+        let test_directory = crate::test_tmp().join(format!("enso-legacy-log-{}", super::super::random_hex()));
         std::fs::DirBuilder::new().mode(0o700).create(&test_directory).unwrap();
         let log_path = test_directory.join("a '$dollar`tick` %h.log");
         std::fs::write(&log_path, "previous log\n").unwrap();
@@ -790,13 +790,13 @@ mod tests {
     #[test]
     fn shutdown_stops_every_core_before_its_holders_even_after_a_restart() {
         let order =
-            |command: &str, log: &str| super::shutdown_order(Command::new("/bin/hc").arg(command), Path::new(log));
+            |command: &str, log: &str| super::shutdown_order(Command::new("/bin/enso").arg(command), Path::new(log));
         let first = order("serve", "/state/session/core.log");
         let next = order("serve", "/state/session/core.log");
         let holder = order("hold", "/state/session/holder.log");
-        let guard = first.to_str().unwrap().strip_prefix("After=hc-shutdown-").expect("core after guard");
+        let guard = first.to_str().unwrap().strip_prefix("After=enso-shutdown-").expect("core after guard");
         assert_eq!(next, first, "new cores reuse the guard");
-        assert_eq!(holder, OsStr::new(&format!("Before=hc-shutdown-{guard}")), "holder stops last");
+        assert_eq!(holder, OsStr::new(&format!("Before=enso-shutdown-{guard}")), "holder stops last");
         assert_ne!(order("serve", "/state/other/core.log"), first, "sessions stay separate");
     }
 
@@ -815,7 +815,7 @@ mod tests {
     #[test]
     fn environment_file_and_directory_are_private() {
         use std::os::unix::fs::PermissionsExt;
-        let name = format!("hc-env-test-{}", super::super::random_hex());
+        let name = format!("enso-env-test-{}", super::super::random_hex());
         let dir = super::write_environment(&crate::test_tmp(), &name, &map(&[("API_KEY", "secret-canary")])).unwrap();
         let file = dir.join("environment");
         assert_eq!(std::fs::metadata(&dir).unwrap().permissions().mode() & 0o777, 0o700);

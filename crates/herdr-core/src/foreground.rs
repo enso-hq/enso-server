@@ -225,7 +225,7 @@ fn reported_directory(report: &str, hostname: &str) -> Option<String> {
 impl Core {
     /// Keeps every live terminal's `foreground` current, with an event on each change.
     pub async fn watch_foreground(self: Arc<Self>) {
-        let ms = std::env::var("HC_FOREGROUND_MS").ok().and_then(|v| v.parse().ok()).unwrap_or(500);
+        let ms = std::env::var("ENSO_FOREGROUND_MS").ok().and_then(|v| v.parse().ok()).unwrap_or(500);
         let hostname = crate::platform::hostname();
         loop {
             tokio::time::sleep(Duration::from_millis(ms)).await;

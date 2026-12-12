@@ -553,7 +553,7 @@
             "type": "string"
           },
           "session": {
-            "description": "The hc session there (null: its default).",
+            "description": "The enso session there (null: its default).",
             "type": [
               "string",
               "null"
@@ -565,11 +565,11 @@
           },
           "temporary": {
             "default": false,
-            "description": "Short-lived (a sandbox for a task): clients may show it apart from the\nmachines that stay. hc treats it like any other.",
+            "description": "Short-lived (a sandbox for a task): clients may show it apart from the\nmachines that stay. enso treats it like any other.",
             "type": "boolean"
           },
           "version": {
-            "description": "Its hc version when last seen.",
+            "description": "Its enso version when last seen.",
             "type": "string"
           },
           "via": {
@@ -633,7 +633,7 @@
             "type": "string"
           },
           "session": {
-            "description": "The hc session there (null: its default).",
+            "description": "The enso session there (null: its default).",
             "type": [
               "string",
               "null"
@@ -658,11 +658,11 @@
           },
           "temporary": {
             "default": false,
-            "description": "Short-lived (a sandbox for a task): clients may show it apart from the\nmachines that stay. hc treats it like any other.",
+            "description": "Short-lived (a sandbox for a task): clients may show it apart from the\nmachines that stay. enso treats it like any other.",
             "type": "boolean"
           },
           "version": {
-            "description": "Its hc version when last seen.",
+            "description": "Its enso version when last seen.",
             "type": "string"
           },
           "via": {
@@ -1126,7 +1126,7 @@
             "type": "array"
           },
           "installed_by": {
-            "description": "The package manager this hc came from (homebrew, nix, mise, or\nsystem package manager): it updates hc, `hc update` won't.\nNull for a replaceable plain install.",
+            "description": "The package manager this enso came from (homebrew, nix, mise, or\nsystem package manager): it updates enso, `enso update` won't.\nNull for a replaceable plain install.",
             "type": [
               "string",
               "null"
@@ -1555,11 +1555,11 @@
     }
   },
   "info": {
-    "description": "Terminal runtime for coding agents. JSON-RPC 2.0, one message per line on the hc socket (or framed after `hello`). Protocol generation 1. Errors carry a stable `data.kind`.",
+    "description": "Terminal runtime for coding agents. JSON-RPC 2.0, one message per line on the enso socket (or framed after `hello`). Protocol generation 1. Errors carry a stable `data.kind`.",
     "license": {
       "name": "Apache-2.0"
     },
-    "title": "herdr-core",
+    "title": "enso-server",
     "version": "0.1.23"
   },
   "methods": [
@@ -1790,11 +1790,11 @@
           }
         },
         {
-          "description": "Who is calling (`HC_TERMINAL_ID` inside a terminal).",
+          "description": "Who is calling (`ENSO_TERMINAL_ID` inside a terminal).",
           "name": "caller",
           "required": false,
           "schema": {
-            "description": "Who is calling (`HC_TERMINAL_ID` inside a terminal).",
+            "description": "Who is calling (`ENSO_TERMINAL_ID` inside a terminal).",
             "type": [
               "string",
               "null"
@@ -1802,11 +1802,11 @@
           }
         },
         {
-          "description": "Working directory (default: where hc runs; through the API, the core's;\nwith --on, that machine's home).",
+          "description": "Working directory (default: where enso runs; through the API, the core's;\nwith --on, that machine's home).",
           "name": "cwd",
           "required": false,
           "schema": {
-            "description": "Working directory (default: where hc runs; through the API, the core's;\nwith --on, that machine's home).",
+            "description": "Working directory (default: where enso runs; through the API, the core's;\nwith --on, that machine's home).",
             "type": [
               "string",
               "null"
@@ -1920,11 +1920,11 @@
           }
         },
         {
-          "description": "Run it on another machine (see `hc machine ls`); its address is `machine/t7`.",
+          "description": "Run it on another machine (see `enso machine ls`); its address is `machine/t7`.",
           "name": "on",
           "required": false,
           "schema": {
-            "description": "Run it on another machine (see `hc machine ls`); its address is `machine/t7`.",
+            "description": "Run it on another machine (see `enso machine ls`); its address is `machine/t7`.",
             "type": [
               "string",
               "null"
@@ -2452,12 +2452,12 @@
       "paramStructure": "by-name",
       "params": [
         {
-          "description": "Who is calling (`HC_TERMINAL_ID` inside a terminal): never itself.",
+          "description": "Who is calling (`ENSO_TERMINAL_ID` inside a terminal): never itself.",
           "name": "caller",
           "required": false,
           "schema": {
             "default": null,
-            "description": "Who is calling (`HC_TERMINAL_ID` inside a terminal): never itself.",
+            "description": "Who is calling (`ENSO_TERMINAL_ID` inside a terminal): never itself.",
             "type": [
               "string",
               "null"
@@ -2631,11 +2631,11 @@
       "paramStructure": "by-name",
       "params": [
         {
-          "description": "Who is sending (`HC_TERMINAL_ID`, else the calling process's parent), so a\nbare wait from the same caller waits for this send's turn.",
+          "description": "Who is sending (`ENSO_TERMINAL_ID`, else the calling process's parent), so a\nbare wait from the same caller waits for this send's turn.",
           "name": "caller",
           "required": false,
           "schema": {
-            "description": "Who is sending (`HC_TERMINAL_ID`, else the calling process's parent), so a\nbare wait from the same caller waits for this send's turn.",
+            "description": "Who is sending (`ENSO_TERMINAL_ID`, else the calling process's parent), so a\nbare wait from the same caller waits for this send's turn.",
             "type": [
               "string",
               "null"
@@ -3403,11 +3403,11 @@
           }
         },
         {
-          "description": "Working directory (default: where hc runs; through the API, the core's;\nwith --on, that machine's home).",
+          "description": "Working directory (default: where enso runs; through the API, the core's;\nwith --on, that machine's home).",
           "name": "cwd",
           "required": false,
           "schema": {
-            "description": "Working directory (default: where hc runs; through the API, the core's;\nwith --on, that machine's home).",
+            "description": "Working directory (default: where enso runs; through the API, the core's;\nwith --on, that machine's home).",
             "type": [
               "string",
               "null"
@@ -3452,11 +3452,11 @@
           }
         },
         {
-          "description": "Run it on another machine (see `hc machine ls`).",
+          "description": "Run it on another machine (see `enso machine ls`).",
           "name": "on",
           "required": false,
           "schema": {
-            "description": "Run it on another machine (see `hc machine ls`).",
+            "description": "Run it on another machine (see `enso machine ls`).",
             "type": [
               "string",
               "null"
@@ -3541,11 +3541,11 @@
       "paramStructure": "by-name",
       "params": [
         {
-          "description": "Where a relative path starts (default: where hc runs; through the API,\nthe core's; with --on, that machine's home).",
+          "description": "Where a relative path starts (default: where enso runs; through the API,\nthe core's; with --on, that machine's home).",
           "name": "cwd",
           "required": false,
           "schema": {
-            "description": "Where a relative path starts (default: where hc runs; through the API,\nthe core's; with --on, that machine's home).",
+            "description": "Where a relative path starts (default: where enso runs; through the API,\nthe core's; with --on, that machine's home).",
             "type": [
               "string",
               "null"
@@ -3581,11 +3581,11 @@
           }
         },
         {
-          "description": "On another machine (see `hc machine ls`).",
+          "description": "On another machine (see `enso machine ls`).",
           "name": "on",
           "required": false,
           "schema": {
-            "description": "On another machine (see `hc machine ls`).",
+            "description": "On another machine (see `enso machine ls`).",
             "type": [
               "string",
               "null"
@@ -3652,11 +3652,11 @@
       "paramStructure": "by-name",
       "params": [
         {
-          "description": "Where a relative path starts (default: where hc runs; through the API,\nthe core's; with --on, that machine's home).",
+          "description": "Where a relative path starts (default: where enso runs; through the API,\nthe core's; with --on, that machine's home).",
           "name": "cwd",
           "required": false,
           "schema": {
-            "description": "Where a relative path starts (default: where hc runs; through the API,\nthe core's; with --on, that machine's home).",
+            "description": "Where a relative path starts (default: where enso runs; through the API,\nthe core's; with --on, that machine's home).",
             "type": [
               "string",
               "null"
@@ -3673,11 +3673,11 @@
           }
         },
         {
-          "description": "On another machine (see `hc machine ls`).",
+          "description": "On another machine (see `enso machine ls`).",
           "name": "on",
           "required": false,
           "schema": {
-            "description": "On another machine (see `hc machine ls`).",
+            "description": "On another machine (see `enso machine ls`).",
             "type": [
               "string",
               "null"
@@ -3765,11 +3765,11 @@
       "paramStructure": "by-name",
       "params": [
         {
-          "description": "Where a relative path starts (default: where hc runs; through the API,\nthe core's; with --on, that machine's home).",
+          "description": "Where a relative path starts (default: where enso runs; through the API,\nthe core's; with --on, that machine's home).",
           "name": "cwd",
           "required": false,
           "schema": {
-            "description": "Where a relative path starts (default: where hc runs; through the API,\nthe core's; with --on, that machine's home).",
+            "description": "Where a relative path starts (default: where enso runs; through the API,\nthe core's; with --on, that machine's home).",
             "type": [
               "string",
               "null"
@@ -3789,11 +3789,11 @@
           }
         },
         {
-          "description": "On another machine (see `hc machine ls`).",
+          "description": "On another machine (see `enso machine ls`).",
           "name": "on",
           "required": false,
           "schema": {
-            "description": "On another machine (see `hc machine ls`).",
+            "description": "On another machine (see `enso machine ls`).",
             "type": [
               "string",
               "null"
@@ -4054,7 +4054,7 @@
       }
     },
     {
-      "description": "Add another machine: dial it over ssh, check that hc answers there, and keep it under a name.",
+      "description": "Add another machine: dial it over ssh, check that enso answers there, and keep it under a name.",
       "errors": [
         {
           "code": -32602,
@@ -4115,11 +4115,11 @@
           }
         },
         {
-          "description": "The hc session on that machine (default: its default).",
+          "description": "The enso session on that machine (default: its default).",
           "name": "session",
           "required": false,
           "schema": {
-            "description": "The hc session on that machine (default: its default).",
+            "description": "The enso session on that machine (default: its default).",
             "type": [
               "string",
               "null"
@@ -4139,12 +4139,12 @@
           }
         },
         {
-          "description": "Mark it short-lived (a sandbox for a task), so clients can show it apart\nfrom machines that stay. hc treats it like any other; remove it with\n`hc machine rm`.",
+          "description": "Mark it short-lived (a sandbox for a task), so clients can show it apart\nfrom machines that stay. enso treats it like any other; remove it with\n`enso machine rm`.",
           "name": "temporary",
           "required": false,
           "schema": {
             "default": false,
-            "description": "Mark it short-lived (a sandbox for a task), so clients can show it apart\nfrom machines that stay. hc treats it like any other; remove it with\n`hc machine rm`.",
+            "description": "Mark it short-lived (a sandbox for a task), so clients can show it apart\nfrom machines that stay. enso treats it like any other; remove it with\n`enso machine rm`.",
             "type": "boolean"
           }
         },

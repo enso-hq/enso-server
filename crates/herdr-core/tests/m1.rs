@@ -4,7 +4,7 @@ mod common;
 
 use common::holder::*;
 use common::*;
-use herdr_core::holder_proto as proto;
+use enso_server::holder_proto as proto;
 use serde_json::Value;
 use std::time::Duration;
 
@@ -22,12 +22,12 @@ fn wait_finished(s: &Session, t: &str) -> Value {
 fn default_shells_are_login_shells_and_explicit_programs_inherit_login_exports() {
     let mut s = Session::new();
     s.env.push(("SHELL".into(), "/bin/zsh".into()));
-    std::fs::write(s.root.join(".zprofile"), "export HC_LOGIN_TEST=loaded\n").unwrap();
+    std::fs::write(s.root.join(".zprofile"), "export ENSO_LOGIN_TEST=loaded\n").unwrap();
     let t = run(&s, &[]);
-    s.json(&["send", &t, "print -r -- login=$options[login] profile=$HC_LOGIN_TEST"]);
+    s.json(&["send", &t, "print -r -- login=$options[login] profile=$ENSO_LOGIN_TEST"]);
     wait_text(&s, &t, "login=on profile=loaded");
 
-    let t = run(&s, &["/bin/zsh", "-c", "print -r -- login=$options[login] profile=$HC_LOGIN_TEST"]);
+    let t = run(&s, &["/bin/zsh", "-c", "print -r -- login=$options[login] profile=$ENSO_LOGIN_TEST"]);
     wait_finished(&s, &t);
     assert!(text(&s, &t).contains("login=off profile=loaded"), "explicit argv stays unchanged");
 }
@@ -35,7 +35,7 @@ fn default_shells_are_login_shells_and_explicit_programs_inherit_login_exports()
 #[cfg(target_os = "macos")]
 #[test]
 fn the_login_profile_and_programs_get_the_regions_locale_when_none_is_supplied() {
-    let expected = herdr_core::locale::for_programs(&Default::default()).unwrap();
+    let expected = enso_server::locale::for_programs(&Default::default()).unwrap();
     for supplied in [None, Some("C")] {
         let mut s = Session::new();
         // The direct route keeps the launchd domain's locale out of this fixture.
@@ -86,14 +86,14 @@ fn ls_table_overrides_piped_output_without_changing_json_defaults() {
     let s = Session::new();
     run(&s, &["--name", "table-probe", "--label", "where=workspace / terminal", "sleep", "100"]);
 
-    let table = s.hc(&["ls", "--table", "--label", "where=workspace / terminal"]);
-    assert!(table.status.success(), "hc ls --table: {}", String::from_utf8_lossy(&table.stderr));
+    let table = s.enso(&["ls", "--table", "--label", "where=workspace / terminal"]);
+    assert!(table.status.success(), "enso ls --table: {}", String::from_utf8_lossy(&table.stderr));
     let text = String::from_utf8(table.stdout).unwrap();
     assert!(!text.contains('\x1b'), "{text:?}");
     assert!(text.contains("NAME") && text.contains("table-probe") && text.contains("workspace / terminal"), "{text}");
 
     for args in [["ls"].as_slice(), &["ls", "--json"]] {
-        let output = s.hc(args);
+        let output = s.enso(args);
         assert!(output.status.success());
         let json: Value = serde_json::from_slice(&output.stdout).unwrap();
         assert_eq!(json["terminals"][0]["name"], "table-probe");
@@ -109,7 +109,7 @@ fn ls_table_overrides_piped_output_without_changing_json_defaults() {
 #[test]
 fn finished_terminals_expire_even_when_nothing_else_happens() {
     let mut s = Session::new();
-    s.env.push(("HC_RETAIN_MS".into(), "300".into()));
+    s.env.push(("ENSO_RETAIN_MS".into(), "300".into()));
     s.json(&["server", "start"]);
     let mut events = s.connect();
     events.call(1, "events.subscribe", serde_json::json!({}));
@@ -156,7 +156,7 @@ fn read_prints_plain_text_even_when_piped() {
     let s = Session::new();
     let t = run(&s, &["sh", "-c", "echo 'say \"hi\"'; echo second; sleep 100"]);
     wait_text(&s, &t, "second");
-    let out = String::from_utf8(s.hc(&["read", &t]).stdout).unwrap();
+    let out = String::from_utf8(s.enso(&["read", &t]).stdout).unwrap();
     assert!(out.starts_with("say \"hi\"\nsecond\n"), "{out:?}");
 }
 
@@ -203,7 +203,7 @@ fn child_gets_core_env_terminal_identity_cwd_and_its_own_address() {
     let here = test_tmp();
     let out = s
         .cmd()
-        .args(["run", "--bg", "sh", "-c", "echo id=$HC_TERMINAL_ID foo=$FOO tp=$TERM_PROGRAM pwd=$PWD; sleep 100"])
+        .args(["run", "--bg", "sh", "-c", "echo id=$ENSO_TERMINAL_ID foo=$FOO tp=$TERM_PROGRAM pwd=$PWD; sleep 100"])
         .env("FOO", "bar")
         .env("TERM_PROGRAM", "WezTerm")
         .current_dir(&here)
@@ -353,7 +353,7 @@ fn planned_restart_restores_the_exact_screen() {
     assert_eq!(text.matches("one").count(), 1, "replayed twice: {text:?}");
 
     // A service-manager stop must still hand over even when environment saving is impossible.
-    let blocked = s.root.join("state/herdr-core/test/restart-env.json");
+    let blocked = s.root.join("state/enso-server/test/restart-env.json");
     std::fs::create_dir(&blocked).unwrap();
     unsafe { libc::kill(new as i32, libc::SIGTERM) };
     wait_until("core exit", || !pid_alive(new));
@@ -392,11 +392,11 @@ fn restarting_waits_for_the_old_cores_lock_after_its_connection_closes() {
     use std::os::unix::net::UnixListener;
 
     let s = Session::new();
-    let state = s.root.join("state/herdr-core/test");
+    let state = s.root.join("state/enso-server/test");
     std::fs::create_dir_all(&state).unwrap();
     std::fs::create_dir_all(s.socket().parent().unwrap()).unwrap();
     let lock = std::fs::File::create(state.join("core.lock")).unwrap();
-    assert!(herdr_core::platform::try_lock(&lock));
+    assert!(enso_server::platform::try_lock(&lock));
     let listener = UnixListener::bind(s.socket()).unwrap();
     let socket = s.socket();
     let old = std::thread::spawn(move || {
@@ -413,7 +413,7 @@ fn restarting_waits_for_the_old_cores_lock_after_its_connection_closes() {
         std::thread::sleep(Duration::from_millis(400));
         drop(lock);
     });
-    let out = s.hc(&["server", "restart"]);
+    let out = s.enso(&["server", "restart"]);
     old.join().unwrap();
     assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
     assert!(s.json(&["server", "status"])["pid"].as_u64().is_some());
@@ -439,13 +439,13 @@ fn finished_terminals_and_ids_survive_server_stop() {
 #[test]
 fn a_failed_registry_write_does_not_hide_command_results() {
     let mut s = Session::new();
-    s.env.push(("HC_QUIET_MS".into(), "0".into()));
+    s.env.push(("ENSO_QUIET_MS".into(), "0".into()));
     let terminal = run(&s, &["sh", "-c", "trap '' INT; echo ready; exec cat"]);
     wait_text(&s, &terminal, "ready");
     let pid = get(&s, &terminal)["pid"].as_i64().unwrap();
     let core = status(&s)["pid"].as_i64().unwrap();
     // The final rename fails even when tests run as root.
-    let snapshot = s.root.join("state/herdr-core/test/terminals.json");
+    let snapshot = s.root.join("state/enso-server/test/terminals.json");
     let block_save = || {
         std::fs::remove_file(&snapshot).unwrap();
         std::fs::create_dir(&snapshot).unwrap();
@@ -473,7 +473,7 @@ fn a_failed_registry_write_does_not_hide_command_results() {
 fn server_stop_typed_inside_a_terminal_still_stops_the_core() {
     let s = Session::new();
     let core = status(&s)["pid"].as_i64().unwrap();
-    // Stopping ends this terminal, and with it the hc waiting for the reply.
+    // Stopping ends this terminal, and with it the enso waiting for the reply.
     run(&s, &["sh", "-c", &format!("{} server stop; sleep 100", s.bin.display())]);
     wait_until("core exits", || !pid_alive(core));
     let t = run(&s, &["sh", "-c", "echo again"]);
@@ -513,7 +513,7 @@ fn losing_the_holder_finishes_everything() {
     assert_eq!(rec["state"], "finished");
     assert_eq!(rec["reason"], "stopped_by_restart");
     assert_eq!((rec["status"].clone(), rec["turn"].as_u64()), (Value::Null, Some(1)), "ended like any exit: {rec}");
-    let log = std::fs::read_to_string(s.root.join("state/herdr-core/test/core.log")).unwrap();
+    let log = std::fs::read_to_string(s.root.join("state/enso-server/test/core.log")).unwrap();
     assert!(
         log.contains(&format!(
             "holder pid={holder} instance={instance}: stopped_by_restart, live terminals lost=1, unexpected"
@@ -540,13 +540,13 @@ fn a_turn_that_starts_and_ends_in_one_burst_survives_losing_the_holder() {
 #[test]
 fn holder_restarts_a_crashed_core_even_after_an_update() {
     let mut s = Session::new();
-    s.env.push(("HC_HOLDER_GRACE_MS".into(), "100".into()));
-    s.bin = s.root.join("herdr-core");
+    s.env.push(("ENSO_HOLDER_GRACE_MS".into(), "100".into()));
+    s.bin = s.root.join("enso-server");
     std::fs::copy(BIN, &s.bin).unwrap();
     run(&s, &["sleep", "100"]);
     let core = status(&s)["pid"].as_i64().unwrap();
     // An update swaps the binary under the running holder.
-    let staged = s.root.join("herdr-core.new");
+    let staged = s.root.join("enso-server.new");
     write_new_build(&staged);
     std::fs::rename(&staged, &s.bin).unwrap();
     kill9(core);
@@ -559,16 +559,16 @@ fn holder_restarts_a_crashed_core_even_after_an_update() {
 #[test]
 fn an_update_rolls_new_terminals_onto_a_new_holder_while_the_old_one_drains() {
     let mut s = Session::new();
-    s.bin = s.root.join("herdr-core");
+    s.bin = s.root.join("enso-server");
     std::fs::copy(BIN, &s.bin).unwrap();
     let old = run(&s, &["sleep", "100"]);
     let holder = status(&s)["holder"].clone();
     let old_holder = holder["pid"].as_i64().unwrap();
     let instance = holder["instance"].as_str().unwrap();
-    let log_path = s.root.join("state/herdr-core/test/core.log");
+    let log_path = s.root.join("state/enso-server/test/core.log");
 
     // Install a new build, then restart the planned way.
-    let staged = s.root.join("herdr-core.new");
+    let staged = s.root.join("enso-server.new");
     write_new_build(&staged);
     std::fs::rename(&staged, &s.bin).unwrap();
     s.json(&["server", "restart"]);
@@ -763,7 +763,7 @@ fn title_changes_are_saved_shortly_after_not_right_away() {
     let t = run(&s, &["sh", "-c", "for i in 1 2 3 4 5 6 7 8 9; do printf '\\033]2;spin %s\\007' $i; done; sleep 100"]);
     wait_until("last title", || get(&s, &t)["title"] == "spin 9");
     let saved = || {
-        let file = std::fs::read(s.root.join("state/herdr-core/test/terminals.json")).unwrap();
+        let file = std::fs::read(s.root.join("state/enso-server/test/terminals.json")).unwrap();
         serde_json::from_slice::<Value>(&file).unwrap()["terminals"]["1"]["title"].clone()
     };
     assert_eq!(saved(), "", "saved on a title change");

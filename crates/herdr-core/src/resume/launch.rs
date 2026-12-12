@@ -111,7 +111,7 @@ pub(crate) fn helper(path: &Path, first: bool) -> i32 {
     {
         return code;
     }
-    eprintln!("hc: could not resume the program");
+    eprintln!("enso: could not resume the program");
     if !first {
         return 1;
     }
@@ -135,7 +135,7 @@ mod tests {
         let base = std::env::temp_dir();
         #[cfg(windows)]
         let base = platform::resume_profile().unwrap();
-        let dir = base.join(format!("hc-resume-{}", platform::random_hex()));
+        let dir = base.join(format!("enso-resume-{}", platform::random_hex()));
         platform::private_dir(&dir).unwrap();
         let path = dir.join(format!("resume-1-{}.json", platform::random_hex()));
         let contents = Launch { argv: vec!["example".into()], cwd: String::new(), shell: Vec::new() };

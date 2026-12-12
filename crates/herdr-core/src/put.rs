@@ -94,7 +94,7 @@ pub const MAX_EARLY_ABORTS: usize = 64;
 /// How long one piece should hold a line: typing waits at most about this.
 const PIECE_TIME: Duration = Duration::from_millis(350);
 /// Part files start so; `clean` names never do.
-const PART: &str = ".hc-put-";
+const PART: &str = ".enso-put-";
 
 pub fn valid_handle(handle: &str) -> bool {
     (16..=64).contains(&handle.len()) && handle.bytes().all(|b| b.is_ascii_hexdigit())
@@ -197,7 +197,7 @@ mod tests {
 
     #[test]
     fn a_finished_part_lands_beside_the_others_and_never_replaces_one() {
-        let state = crate::test_tmp().join(format!("hc-put-{}", crate::platform::random_hex()));
+        let state = crate::test_tmp().join(format!("enso-put-{}", crate::platform::random_hex()));
         let first = stage(&state, 3, "shot.png", b"first").unwrap();
         let part = open_part(&state, 3, "abc").unwrap();
         write_at(&part, 0, b"sec").unwrap();
@@ -219,7 +219,7 @@ mod tests {
 
     #[test]
     fn a_put_sweep_skips_links_in_the_staging_path() {
-        let root = crate::test_tmp().join(format!("hc-put-{}", crate::platform::random_hex()));
+        let root = crate::test_tmp().join(format!("enso-put-{}", crate::platform::random_hex()));
         let state = root.join("state");
         let outside = root.join("outside");
         let part = open_part(&outside, 3, "abcdef0123456789").unwrap();
@@ -253,7 +253,7 @@ mod tests {
 
     #[test]
     fn a_finished_part_can_land_where_hard_links_are_unavailable() {
-        let state = crate::test_tmp().join(format!("hc-put-{}", crate::platform::random_hex()));
+        let state = crate::test_tmp().join(format!("enso-put-{}", crate::platform::random_hex()));
         let first = stage(&state, 3, "shot.png", b"first").unwrap();
         let abandoned = open_part(&state, 3, "0123456789abcdef").unwrap();
         write_at(&abandoned, 0, b"interrupted").unwrap();

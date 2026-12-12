@@ -432,7 +432,7 @@ mod tests {
     impl TempPaths {
         fn new(label: &str) -> Self {
             let n = COUNTER.fetch_add(1, Ordering::Relaxed);
-            let root = crate::test_tmp().join(format!("hc-net-store-{label}-{}-{n}", std::process::id()));
+            let root = crate::test_tmp().join(format!("enso-net-store-{label}-{}-{n}", std::process::id()));
             let state = root.join("state");
             std::fs::create_dir_all(&state).unwrap();
             let paths = Paths {

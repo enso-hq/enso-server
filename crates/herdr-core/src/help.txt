@@ -1,7 +1,7 @@
-hc - run programs and coding agents in terminals that stay alive
+enso - run programs and coding agents in terminals that stay alive
 
-Usage: hc <command> [options]
-       hc               pick a terminal and attach (new… on top)
+Usage: enso <command> [options]
+       enso               pick a terminal and attach (new… on top)
 
 Terminals
   run <cmd|template> [task]   run it and wait like a shell (--bg: don't wait)
@@ -41,24 +41,24 @@ More
   server start|stop|status|restart
                               stop parks kept terminals; next start resumes them or opens shells
   update [--version X|--from <file>]   latest release, at least X, or a build
-  connect                     the API over stdin/stdout (ssh box hc connect)
+  connect                     the API over stdin/stdout (ssh box enso connect)
   schema                      the API as JSON Schema, for app builders
 
 <t> is an address like t7 or t1b, or a name. In a terminal, attach, read, get,
 kill, rm, wait and interrupt pick one when it's left out.
 Options: --json (default when piped; run and read print text), -V --version,
---licenses (what hc includes, and their licenses).
-Per command: hc <command> --help
-Settings: ~/.config/herdr-core/config.toml. notes = false: hc types nothing
-on its own (no notes to parent agents, no <hc> tags on messages).
+--licenses (what enso includes, and their licenses).
+Per command: enso <command> --help
+Settings: ~/.config/enso-server/config.toml. notes = false: enso types nothing
+on its own (no notes to parent agents, no <enso> tags on messages).
 shell = ["nu"] overrides the shell for new terminals and keep recovery.
 draft_wait = 60: seconds a draft holds sends and notes after your last key;
 0 keeps only the quiet pause. Changes apply to the next delivery.
 
 Examples
-  hc run --on vps "cd app && npm test"     like ssh, in a terminal that stays
-  hc run --bg claude                       Claude Code in a new terminal
-  hc attach t3                             take it over
-  hc run reviewer "review src/x.rs"        a template with a task
+  enso run --on vps "cd app && npm test"     like ssh, in a terminal that stays
+  enso run --bg claude                       Claude Code in a new terminal
+  enso attach t3                             take it over
+  enso run reviewer "review src/x.rs"        a template with a task
 
-Agent? Run: hc --skill
+Agent? Run: enso --skill

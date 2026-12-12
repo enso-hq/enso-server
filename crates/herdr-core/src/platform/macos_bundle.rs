@@ -4,15 +4,14 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-pub const EXECUTABLE: &str = "Contents/MacOS/herdr-core";
-const REQUIREMENT: &str =
-    "=identifier \"dev.herdr.core\" and anchor apple generic and certificate leaf[subject.OU] = \"2W9652Q7QR\"";
+pub const EXECUTABLE: &str = "Contents/MacOS/enso-server";
+const REQUIREMENT: &str = "=identifier \"com.amanchaudhary.enso.server\" and anchor apple generic and certificate leaf[subject.OU] = \"2W9652Q7QR\"";
 const LSREGISTER: &str =
     "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister";
 
 fn bundle(exe: &Path) -> Option<&Path> {
     let root = exe.parent()?.parent()?.parent()?;
-    (exe.strip_prefix(root).ok()? == Path::new(EXECUTABLE) && root.file_name()? == "Herdr Core.app").then_some(root)
+    (exe.strip_prefix(root).ok()? == Path::new(EXECUTABLE) && root.file_name()? == "Enso Server.app").then_some(root)
 }
 
 fn checked(program: &str, args: &[&std::ffi::OsStr]) -> io::Result<()> {
@@ -38,10 +37,10 @@ pub fn verify(path: &Path, local: bool) -> io::Result<()> {
     if local {
         let out = Command::new("/usr/bin/codesign").arg("-dv").arg(path).output()?;
         if String::from_utf8_lossy(&out.stderr).lines().any(|line| line == "Signature=adhoc") {
-            return verify("=identifier \"dev.herdr.core\"");
+            return verify("=identifier \"com.amanchaudhary.enso.server\"");
         }
     }
-    Err(io::Error::other("expected Herdr's Developer ID signature (dev.herdr.core, team 2W9652Q7QR)"))
+    Err(io::Error::other("expected Herdr's Developer ID signature (com.amanchaudhary.enso.server, team 2W9652Q7QR)"))
 }
 
 struct Link {
@@ -59,8 +58,8 @@ impl Link {
         }
         let link = Self {
             dest: dest.to_path_buf(),
-            staged: dest.with_file_name(format!(".hc-link-{}", super::random_hex())),
-            backup: dest.with_file_name(format!(".hc-backup-{}", super::random_hex())),
+            staged: dest.with_file_name(format!(".enso-link-{}", super::random_hex())),
+            backup: dest.with_file_name(format!(".enso-backup-{}", super::random_hex())),
             existed: dest.symlink_metadata().is_ok(),
             published: false,
         };
@@ -176,7 +175,7 @@ fn activate(staged: &Path, active: &Path) -> io::Result<()> {
 /// reachable after an atomic rename into retained storage.
 pub fn install(source: &Path, dest: &Path, works: impl Fn(&Path) -> bool) -> io::Result<()> {
     if unsafe { libc::geteuid() } == 0 {
-        return Err(io::Error::other("install Herdr Core as your user, not with sudo"));
+        return Err(io::Error::other("install Enso Server as your user, not with sudo"));
     }
     if dest.exists()
         && let Some(manager) = crate::client::installed_by_path(dest)
@@ -200,7 +199,7 @@ pub fn install(source: &Path, dest: &Path, works: impl Fn(&Path) -> bool) -> io:
     let base = if let Some(root) = bundle(dest) {
         base_directory(root).to_path_buf()
     } else {
-        home.join(".local/share/herdr-core")
+        home.join(".local/share/enso-server")
     };
     std::fs::create_dir_all(&base)?;
     let base = base.canonicalize()?;
@@ -210,9 +209,9 @@ pub fn install(source: &Path, dest: &Path, works: impl Fn(&Path) -> bool) -> io:
     }
     let versions = base.join("versions");
     let current = base.join("current");
-    let legacy = base.join("Herdr Core.app");
+    let legacy = base.join("Enso Server.app");
     std::fs::create_dir_all(&versions)?;
-    let active = base.join("active/Herdr Core.app");
+    let active = base.join("active/Enso Server.app");
     std::fs::create_dir_all(active.parent().unwrap())?;
     // Keep the installed version even when no core is running. An unreadable
     // process means nothing is reclaimed, rather than risking a live bundle.
@@ -238,24 +237,24 @@ pub fn install(source: &Path, dest: &Path, works: impl Fn(&Path) -> bool) -> io:
     let mut entries = Vec::new();
     if bundle(dest).is_none() {
         entries.push(dest.to_path_buf());
-        let hc = dest.with_file_name("hc");
-        let ours = hc.canonicalize().ok().is_some_and(|p| dest.canonicalize().ok().as_ref() == Some(&p));
+        let enso = dest.with_file_name("enso");
+        let ours = enso.canonicalize().ok().is_some_and(|p| dest.canonicalize().ok().as_ref() == Some(&p));
         let on_path =
-            std::env::var_os("PATH").is_some_and(|p| std::env::split_paths(&p).any(|d| d.join("hc").exists()));
-        if ours || (hc.symlink_metadata().is_err() && !on_path) {
-            entries.push(hc);
+            std::env::var_os("PATH").is_some_and(|p| std::env::split_paths(&p).any(|d| d.join("enso").exists()));
+        if ours || (enso.symlink_metadata().is_err() && !on_path) {
+            entries.push(enso);
         }
     } else if dest != active.join(EXECUTABLE) {
         // Aliases to active survive swaps; only migrate aliases from older layouts.
         let mut dirs = vec![home.join(".local/bin")];
-        if let Some(dir) = std::env::var_os("HC_INSTALL_DIR") {
+        if let Some(dir) = std::env::var_os("ENSO_INSTALL_DIR") {
             dirs.push(PathBuf::from(dir));
         }
         if let Some(path) = std::env::var_os("PATH") {
             dirs.extend(std::env::split_paths(&path));
         }
         for dir in dirs {
-            for name in ["herdr-core", "hc"] {
+            for name in ["enso-server", "enso"] {
                 let entry = dir.join(name);
                 if entry.is_symlink() && entry.canonicalize().ok().as_deref() == Some(dest) && !entries.contains(&entry)
                 {
@@ -266,7 +265,7 @@ pub fn install(source: &Path, dest: &Path, works: impl Fn(&Path) -> bool) -> io:
     }
     let slot = versions.join(super::random_hex());
     std::fs::create_dir(&slot)?;
-    let staged = slot.join("Herdr Core.app");
+    let staged = slot.join("Enso Server.app");
     let mut activated = false;
     let result = (|| {
         checked("/usr/bin/ditto", &[source.as_os_str(), staged.as_os_str()])?;
@@ -306,7 +305,7 @@ pub fn install(source: &Path, dest: &Path, works: impl Fn(&Path) -> bool) -> io:
         let _ = std::fs::remove_dir_all(slot);
     }
     // LaunchServices doesn't find apps in hidden folders by itself. Unknown to
-    // it, the first Local Network prompt names `herdr-core` with Apple's generic text.
+    // it, the first Local Network prompt names `enso-server` with Apple's generic text.
     if result.is_ok() {
         let _ = Command::new(LSREGISTER).arg("-f").arg(&active).output();
     }
@@ -325,7 +324,7 @@ pub fn core_executable(exe: &Path) -> PathBuf {
 }
 
 pub fn installer_startup() -> bool {
-    if std::env::args_os().nth(1).as_deref() != Some(std::ffi::OsStr::new("--hc-install-bundle")) {
+    if std::env::args_os().nth(1).as_deref() != Some(std::ffi::OsStr::new("--enso-install-bundle")) {
         return false;
     }
     let args: Vec<_> = std::env::args_os().skip(2).collect();
@@ -337,7 +336,7 @@ pub fn installer_startup() -> bool {
         Err(io::Error::other("expected source executable and destination entry point"))
     };
     if let Err(error) = result {
-        eprintln!("hc: bundle install failed: {error}");
+        eprintln!("enso: bundle install failed: {error}");
         std::process::exit(1);
     }
     std::process::exit(0)
@@ -363,7 +362,7 @@ fn legacy_notice_once(state: &Path, out: &mut impl std::io::Write) {
     if super::private_dir(state).is_ok()
         && std::fs::OpenOptions::new().write(true).create_new(true).open(state.join("bundle-upgrade-notice")).is_ok()
     {
-        let _ = writeln!(out, "hc: run hc update to finish installing Herdr Core");
+        let _ = writeln!(out, "enso: run enso update to finish installing Enso Server");
     }
 }
 
@@ -376,12 +375,12 @@ mod tests {
     use super::*;
     #[test]
     fn the_legacy_notice_reaches_stderr_once_even_before_the_core_has_started() {
-        let root = std::env::temp_dir().join(format!("hc-notice-{}", super::super::random_hex()));
+        let root = std::env::temp_dir().join(format!("enso-notice-{}", super::super::random_hex()));
         let state = root.join("state");
         let mut out = Vec::new();
         legacy_notice_once(&state, &mut out);
         legacy_notice_once(&state, &mut out);
-        assert_eq!(out, b"hc: run hc update to finish installing Herdr Core\n");
+        assert_eq!(out, b"enso: run enso update to finish installing Enso Server\n");
         assert!(state.join("bundle-upgrade-notice").is_file());
         std::fs::remove_dir_all(root).unwrap();
     }
@@ -389,14 +388,14 @@ mod tests {
     #[test]
     fn only_the_exact_bundle_executable_has_a_bundle_root() {
         assert_eq!(
-            bundle(Path::new("/share/Herdr Core.app/Contents/MacOS/herdr-core")),
-            Some(Path::new("/share/Herdr Core.app"))
+            bundle(Path::new("/share/Enso Server.app/Contents/MacOS/enso-server")),
+            Some(Path::new("/share/Enso Server.app"))
         );
         for path in [
-            "/bin/herdr-core",
-            "/x.app/Contents/MacOS/herdr-core",
-            "/x/Contents/MacOS/herdr-core",
-            "/Herdr Core.app/Contents/MacOS/hc",
+            "/bin/enso-server",
+            "/x.app/Contents/MacOS/enso-server",
+            "/x/Contents/MacOS/enso-server",
+            "/Enso Server.app/Contents/MacOS/enso",
         ] {
             assert!(bundle(Path::new(path)).is_none(), "{path}");
         }
@@ -426,9 +425,9 @@ mod tests {
     #[test]
     fn bundle_base_is_shared_by_active_retained_and_legacy_paths() {
         for path in [
-            "/share/core/active/Herdr Core.app",
-            "/share/core/versions/123/Herdr Core.app",
-            "/share/core/Herdr Core.app",
+            "/share/core/active/Enso Server.app",
+            "/share/core/versions/123/Enso Server.app",
+            "/share/core/Enso Server.app",
         ] {
             assert_eq!(base_directory(Path::new(path)), Path::new("/share/core"));
         }
@@ -437,16 +436,16 @@ mod tests {
     #[test]
     fn atomic_activation_preserves_old_inodes_and_recovers_interrupted_slots() {
         use std::os::unix::fs::MetadataExt;
-        let root = std::env::temp_dir().join(format!("hc-activation-{}", super::super::random_hex()));
-        let active = root.join("active/Herdr Core.app");
+        let root = std::env::temp_dir().join(format!("enso-activation-{}", super::super::random_hex()));
+        let active = root.join("active/Enso Server.app");
         let versions = root.join("versions");
-        let first = versions.join("first/Herdr Core.app");
+        let first = versions.join("first/Enso Server.app");
         std::fs::create_dir_all(&first).unwrap();
         std::fs::create_dir_all(active.parent().unwrap()).unwrap();
         std::fs::write(first.join("image"), "A").unwrap();
         activate(&first, &active).unwrap();
         let inode = std::fs::metadata(active.join("image")).unwrap().ino();
-        let second = versions.join("second/Herdr Core.app");
+        let second = versions.join("second/Enso Server.app");
         std::fs::create_dir_all(&second).unwrap();
         std::fs::write(second.join("image"), "B").unwrap();
         activate(&second, &active).unwrap();
@@ -468,11 +467,11 @@ mod tests {
 
     #[test]
     fn reclaim_keeps_live_bundles_and_removes_unused_ones() {
-        let root = std::env::temp_dir().join(format!("hc-previous-{}", super::super::random_hex()));
-        let active = root.join("active/Herdr Core.app/Contents/MacOS");
+        let root = std::env::temp_dir().join(format!("enso-previous-{}", super::super::random_hex()));
+        let active = root.join("active/Enso Server.app/Contents/MacOS");
         std::fs::create_dir_all(&active).unwrap();
-        std::fs::create_dir_all(root.join("unused/Herdr Core.app")).unwrap();
-        reclaim(&root, Ok(vec![active.join("herdr-core")])).unwrap();
+        std::fs::create_dir_all(root.join("unused/Enso Server.app")).unwrap();
+        reclaim(&root, Ok(vec![active.join("enso-server")])).unwrap();
         assert!(active.exists());
         assert!(!root.join("unused").exists());
         std::fs::remove_dir_all(root).unwrap();

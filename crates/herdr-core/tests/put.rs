@@ -91,14 +91,14 @@ fn slow_uplink(s: &mut Session, rohan: &Session) {
     std::fs::write(&slow, script).unwrap();
     std::fs::set_permissions(&slow, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
     s.env.push((var, slow.display().to_string()));
-    let config = s.root.join("config/herdr-core/config.toml");
+    let config = s.root.join("config/enso-server/config.toml");
     std::fs::create_dir_all(config.parent().unwrap()).unwrap();
     std::fs::write(config, "machine_timeout = 2\n").unwrap();
     s.json(&["machine", "add", "rohan"]);
 }
 
 fn parts(rohan: &Session) -> Vec<std::path::PathBuf> {
-    let files = rohan.root.join("state/herdr-core/test/files");
+    let files = rohan.root.join("state/enso-server/test/files");
     let dirs = std::fs::read_dir(files).into_iter().flatten().flatten();
     let all = dirs.flat_map(|d| std::fs::read_dir(d.path()).into_iter().flatten().flatten());
     all.map(|f| f.path()).filter(|p| p.file_name().unwrap().to_string_lossy().starts_with('.')).collect()
@@ -163,7 +163,7 @@ fn a_put_whose_caller_goes_leaves_nothing_there_and_the_next_one_goes_on() {
     assert_eq!(std::fs::read(r["path"].as_str().unwrap_or_default()).ok(), Some(bytes), "{r}");
     assert!(slow_runner() || took < std::time::Duration::from_millis(1500), "a call meanwhile took {took:?}");
     wait_until("the gone one's part is removed", || parts(&rohan).is_empty());
-    let files = rohan.root.join("state/herdr-core/test/files");
+    let files = rohan.root.join("state/enso-server/test/files");
     let landed: Vec<_> = std::fs::read_dir(files)
         .into_iter()
         .flatten()
@@ -181,7 +181,7 @@ fn a_put_piped_into_connect_answers_after_its_caller_is_done_sending() {
     s.env.push(fake_ssh(&s, &[("rohan", &rohan)]));
     s.json(&["machine", "add", "rohan"]);
     for t in [run(&s, &["sleep", "100"]), run(&s, &["--on", "rohan", "sleep", "100"])] {
-        let data = herdr_core::put::encode(b"piped");
+        let data = enso_server::put::encode(b"piped");
         let req = serde_json::json!({"jsonrpc": "2.0", "id": 1, "method": "terminal.put", "params": {"terminal": t, "name": "p.txt", "data": data}});
         let mut connect = s
             .cmd()
@@ -214,7 +214,7 @@ fn framed(conn: &mut Conn, id: u64, method: &str, params: serde_json::Value) -> 
 
 /// The next answer to a call on a framed connection.
 fn next_reply(conn: &mut Conn) -> serde_json::Value {
-    use herdr_core::wire;
+    use enso_server::wire;
     use std::io::Read;
     loop {
         let mut header = [0u8; wire::HEADER];
@@ -244,7 +244,7 @@ fn pieces_must_come_in_order_and_whole_and_go_with_their_connection() {
         framed(conn, id, method, params)
     };
     let kind = |r: &serde_json::Value| r["error"]["data"]["kind"].as_str().unwrap_or_default().to_string();
-    let b64 = herdr_core::put::encode;
+    let b64 = enso_server::put::encode;
 
     let begin = |name: &str, bytes: usize, transfer: &str| serde_json::json!({"terminal": t, "name": name, "bytes": bytes, "transfer": transfer});
     assert_eq!(
@@ -299,7 +299,7 @@ fn send(conn: &mut Conn, id: Option<u64>, method: &str, params: serde_json::Valu
     }
     std::io::Write::write_all(
         &mut conn.writer,
-        &herdr_core::wire::encode(0, herdr_core::wire::DATA, req.to_string().as_bytes()),
+        &enso_server::wire::encode(0, enso_server::wire::DATA, req.to_string().as_bytes()),
     )
     .unwrap();
 }
@@ -330,7 +330,7 @@ fn puts_given_up_before_their_begin_ran_keep_no_slot() {
     for n in 100..120 {
         framed(&mut stays, 1000 + n, "terminal.get", serde_json::json!({"terminal": t}));
     }
-    let dir = s.root.join("state/herdr-core/test/files").join(&t);
+    let dir = s.root.join("state/enso-server/test/files").join(&t);
     let hidden = || {
         std::fs::read_dir(&dir)
             .into_iter()
@@ -357,7 +357,7 @@ fn pieces_stop_once_their_terminal_has_finished() {
     let begin = serde_json::json!({"terminal": t, "name": "x.png", "bytes": 6, "transfer": "dddddddddddddddd"});
     assert!(framed(&mut conn, 2, "terminal.put_begin", begin)["result"].is_object());
     s.json(&["kill", &t]);
-    let piece = |offset: usize| serde_json::json!({"transfer": "dddddddddddddddd", "offset": offset, "data": herdr_core::put::encode(b"abc")});
+    let piece = |offset: usize| serde_json::json!({"transfer": "dddddddddddddddd", "offset": offset, "data": enso_server::put::encode(b"abc")});
     assert_eq!(framed(&mut conn, 3, "terminal.put_chunk", piece(0))["error"]["data"]["kind"], "finished");
     assert_eq!(framed(&mut conn, 4, "terminal.put_chunk", piece(0))["error"]["data"]["kind"], "not_found", "dropped");
 }
@@ -369,10 +369,10 @@ fn a_late_piece_leaves_alone_a_put_that_took_its_handle_again() {
     let mut conn = framed_conn(&s);
     let h = "eeeeeeeeeeeeeeee";
     let begin = |t: &str| serde_json::json!({"terminal": t, "name": "x.png", "bytes": 3, "transfer": h});
-    let piece = |data: &[u8]| serde_json::json!({"transfer": h, "offset": 0, "data": herdr_core::put::encode(data)});
+    let piece = |data: &[u8]| serde_json::json!({"transfer": h, "offset": 0, "data": enso_server::put::encode(data)});
     assert!(framed(&mut conn, 2, "terminal.put_begin", begin(&a))["result"].is_object());
     // A's part becomes a fifo: writing a piece into it waits for a reader.
-    let part = s.root.join("state/herdr-core/test/files").join(&a).join(format!(".hc-put-{h}"));
+    let part = s.root.join("state/enso-server/test/files").join(&a).join(format!(".enso-put-{h}"));
     std::fs::remove_file(&part).unwrap();
     assert!(std::process::Command::new("mkfifo").arg(&part).status().unwrap().success());
     send(&mut conn, Some(3), "terminal.put_chunk", piece(b"old"));
@@ -398,8 +398,8 @@ fn concurrent_puts_wait_when_the_recipient_is_full() {
     slow_uplink(&mut s, &rohan);
     let there = run(&s, &["--on", "rohan", "sleep", "100"]);
     let mut conn = framed_conn(&s);
-    let count = 4 + herdr_core::put::MAX_TRANSFERS as u64;
-    let data = herdr_core::put::encode(&[3; 4096]);
+    let count = 4 + enso_server::put::MAX_TRANSFERS as u64;
+    let data = enso_server::put::encode(&[3; 4096]);
     for id in 1..=count {
         send(
             &mut conn,
@@ -444,7 +444,7 @@ fn a_piece_past_its_deadline_keeps_the_line_until_it_is_answered() {
         assert_eq!(err["error"]["kind"], "unavailable", "{err}");
     }
     assert!(slow_runner() || took < std::time::Duration::from_secs(6), "they heard after {took:?}");
-    assert!(more < herdr_core::put::FIRST_PIECE, "{more} bytes queued behind an unanswered piece");
+    assert!(more < enso_server::put::FIRST_PIECE, "{more} bytes queued behind an unanswered piece");
     wait_until("both parts removed once the line is free", || parts(&rohan).is_empty());
     // A put meets the stuck lane at once until the late piece is answered.
     wait_until("the line takes puts again", || put("c.png", b"after").wait_with_output().unwrap().status.success());
@@ -470,7 +470,7 @@ fn one_handle_is_one_transfer_even_begun_twice_at_once() {
     let hidden: usize = [&t1, &t2]
         .iter()
         .map(|t| {
-            std::fs::read_dir(s.root.join("state/herdr-core/test/files").join(t))
+            std::fs::read_dir(s.root.join("state/enso-server/test/files").join(t))
                 .into_iter()
                 .flatten()
                 .flatten()
@@ -524,7 +524,7 @@ fn a_piece_never_answered_gives_the_line_up_and_the_next_put_works() {
     std::fs::write(&ssh, script).unwrap();
     std::fs::set_permissions(&ssh, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
     s.env.push((var, ssh.display().to_string()));
-    let config = s.root.join("config/herdr-core/config.toml");
+    let config = s.root.join("config/enso-server/config.toml");
     std::fs::create_dir_all(config.parent().unwrap()).unwrap();
     std::fs::write(config, "machine_timeout = 1\n").unwrap();
     s.json(&["machine", "add", "rohan"]);
@@ -535,7 +535,9 @@ fn a_piece_never_answered_gives_the_line_up_and_the_next_put_works() {
     let (_, err) = s.err(&["--json", "put", &there, file.to_str().unwrap()]);
     assert!(withheld.exists() && err["error"]["message"].as_str().unwrap_or_default().contains("a piece"), "{err}");
     s.json(&["get", &there]); // the line still answers everything else
-    wait_until("a put works again on a fresh line", || s.hc(&["put", &there, file.to_str().unwrap()]).status.success());
+    wait_until("a put works again on a fresh line", || {
+        s.enso(&["put", &there, file.to_str().unwrap()]).status.success()
+    });
 }
 
 #[test]
@@ -563,12 +565,12 @@ fn failed_puts_over_a_machine_line_never_end_it() {
     let there = run(&s, &["--on", "rohan", "true"]);
     wait_until("it finished", || get(&s, &there)["state"] == "finished");
     let mut conn = s.connect();
-    let data = herdr_core::put::encode(b"x");
+    let data = enso_server::put::encode(b"x");
     for id in 0..100 {
         let r = conn.call(id, "terminal.put", serde_json::json!({"terminal": there, "name": "x", "data": data}));
         assert_eq!(r["error"]["data"]["kind"], "finished", "{r}");
     }
-    let log = std::fs::read_to_string(rohan.root.join("state/herdr-core/test/core.log")).unwrap_or_default();
+    let log = std::fs::read_to_string(rohan.root.join("state/enso-server/test/core.log")).unwrap_or_default();
     assert!(!log.contains("too many puts"), "{log}");
     let alive = run(&s, &["--on", "rohan", "sleep", "100"]);
     let file = s.root.join("ok.txt");

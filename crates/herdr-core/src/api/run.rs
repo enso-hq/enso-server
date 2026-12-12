@@ -82,7 +82,7 @@ pub(crate) fn tail(text: String, id: u32) -> String {
     }
     let from = text[from..].find('\n').map_or(from, |at| from + at + 1);
     format!(
-        "[hc] earlier output cut: hc read {} --lines {FINISHED_LINES}\n{}",
+        "[enso] earlier output cut: enso read {} --lines {FINISHED_LINES}\n{}",
         crate::terminals::address(id),
         &text[from..]
     )
@@ -121,7 +121,7 @@ async fn start<'a>(
         RpcError::new(
             "unavailable",
             format!("no holder: {e}"),
-            "run hc server restart on this machine, then retry; see holder.log and core.log in the state directory",
+            "run enso server restart on this machine, then retry; see holder.log and core.log in the state directory",
         )
     })?;
     let settings = crate::config::load(&core.paths.config)?;
@@ -156,7 +156,7 @@ async fn start<'a>(
                 RpcError::new(
                     "unavailable",
                     "no holder: the holder disconnected before the terminal could start",
-                    "retry; if it keeps failing, run hc server restart on this machine and check holder.log",
+                    "retry; if it keeps failing, run enso server restart on this machine and check holder.log",
                 )
             })?
             .instance
@@ -203,7 +203,7 @@ async fn start<'a>(
         (id, rx)
     };
     let removal = if p.wait && p.rm { Some(RemoveAfterRun { core, id }) } else { None };
-    let spawn_ms = std::env::var("HC_SPAWN_MS").ok().and_then(|v| v.parse().ok()).unwrap_or(10_000);
+    let spawn_ms = std::env::var("ENSO_SPAWN_MS").ok().and_then(|v| v.parse().ok()).unwrap_or(10_000);
     let spawned = tokio::time::timeout(Duration::from_millis(spawn_ms), rx).await;
     let mut st = core.lock();
     match spawned {
@@ -241,8 +241,8 @@ pub(crate) fn terminal_env(
     mut env: BTreeMap<String, String>,
     resume: Option<&crate::resume::Resume>,
 ) -> (BTreeMap<String, String>, String) {
-    env.insert("HC_TERMINAL_ID".into(), crate::terminals::address(id));
-    env.insert("HC_TERMINAL_SOCKET".into(), core.paths.socket.display().to_string());
+    env.insert("ENSO_TERMINAL_ID".into(), crate::terminals::address(id));
+    env.insert("ENSO_TERMINAL_SOCKET".into(), core.paths.socket.display().to_string());
     let scope = crate::sweep::token();
     env.insert(crate::sweep::VAR.into(), scope.clone());
     // Preserve the requested spelling, including symlinks.
@@ -271,7 +271,7 @@ pub(crate) fn child_env(base: BTreeMap<String, String>, extra: BTreeMap<String, 
         .into_iter()
         .filter(|(k, _)| {
             identity_key(k).is_none()
-                && !["HC_TERMINAL_ID", crate::sweep::VAR, crate::sweep::RUNTIME].contains(&k.as_str())
+                && !["ENSO_TERMINAL_ID", crate::sweep::VAR, crate::sweep::RUNTIME].contains(&k.as_str())
         })
         .collect();
     env.insert("TERM".into(), "xterm-256color".into());
@@ -280,8 +280,8 @@ pub(crate) fn child_env(base: BTreeMap<String, String>, extra: BTreeMap<String, 
     let extra = extra.into_iter().map(|(key, value)| (identity_key(&key).map_or(key, str::to_owned), value)).collect();
     crate::platform::merge_env(&mut env, extra);
     env.retain(|key, _| !crate::platform::resume_env(key.as_ref()));
-    if let Ok(session) = std::env::var("HC_SESSION") {
-        env.insert("HC_SESSION".into(), session);
+    if let Ok(session) = std::env::var("ENSO_SESSION") {
+        env.insert("ENSO_SESSION".into(), session);
     }
     if let Some(lang) = crate::locale::for_programs(&env) {
         env.insert("LANG".into(), lang); // a core started from Finder has none
@@ -327,7 +327,7 @@ mod tests {
     fn a_long_output_keeps_whole_lines_from_its_end_even_mid_character() {
         let text = "é".repeat(30_000) + "\nlast line";
         let cut = super::tail(text, 7);
-        assert!(cut.starts_with("[hc] earlier output cut: hc read t7") && cut.ends_with("\nlast line"));
+        assert!(cut.starts_with("[enso] earlier output cut: enso read t7") && cut.ends_with("\nlast line"));
         assert_eq!(super::tail("short".into(), 7), "short");
     }
 }

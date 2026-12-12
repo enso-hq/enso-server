@@ -4,7 +4,7 @@ mod common;
 
 use common::framed::Viewer;
 use common::*;
-use herdr_core::wire;
+use enso_server::wire;
 use serde_json::{Value, json};
 
 /// A local core with `rohan` added (reconnects within 200 ms in tests).
@@ -16,7 +16,7 @@ fn with_rohan_env(env: &[(&str, &str)]) -> (Session, Session) {
     let rohan = Session::new();
     let mut s = Session::new();
     s.env.push(fake_ssh(&s, &[("rohan", &rohan)]));
-    s.env.push(("HC_RECONNECT_MS".into(), "200".into()));
+    s.env.push(("ENSO_RECONNECT_MS".into(), "200".into()));
     s.env.extend(env.iter().map(|(k, v)| (k.to_string(), v.to_string())));
     s.json(&["machine", "add", "rohan"]);
     (rohan, s)
@@ -30,7 +30,7 @@ fn recording_ssh(local: &Session, remote: &Session) -> (String, std::path::PathB
     std::fs::write(
         &ssh,
         format!(
-            "#!/bin/sh\necho $$ > {}\nexec env -i HOME={r} PATH=/usr/bin:/bin HC_SESSION=test \\
+            "#!/bin/sh\necho $$ > {}\nexec env -i HOME={r} PATH=/usr/bin:/bin ENSO_SESSION=test \\
          XDG_RUNTIME_DIR={r}/run XDG_STATE_HOME={r}/state XDG_CONFIG_HOME={r}/config {BIN} connect\n",
             line_pid.display(),
         ),
@@ -45,14 +45,15 @@ fn remote_sends_outlive_a_draft_but_not_a_lost_or_frozen_line() {
     use std::time::{Duration, Instant};
     let mut rohan = Session::new();
     rohan.env.extend(
-        [("HC_QUIET_MS", "0"), ("HC_DRAFT_MS", "1600"), ("HC_HEARTBEAT_MS", "100")].map(|(k, v)| (k.into(), v.into())),
+        [("ENSO_QUIET_MS", "0"), ("ENSO_DRAFT_MS", "1600"), ("ENSO_HEARTBEAT_MS", "100")]
+            .map(|(k, v)| (k.into(), v.into())),
     );
     let pid = rohan.json(&["server", "status"])["pid"].as_i64().unwrap() as i32;
     let mut s = Session::new();
     let (ssh, line_pid) = recording_ssh(&s, &rohan);
-    s.env.push(("HC_SSH".into(), ssh));
-    s.env.extend([("HC_RECONNECT_MS", "200"), ("HC_HEARTBEAT_MS", "100")].map(|(k, v)| (k.into(), v.into())));
-    let config = s.root.join("config/herdr-core/config.toml");
+    s.env.push(("ENSO_SSH".into(), ssh));
+    s.env.extend([("ENSO_RECONNECT_MS", "200"), ("ENSO_HEARTBEAT_MS", "100")].map(|(k, v)| (k.into(), v.into())));
+    let config = s.root.join("config/enso-server/config.toml");
     std::fs::create_dir_all(config.parent().unwrap()).unwrap();
     std::fs::write(config, "machine_timeout = 0.5\n").unwrap();
     s.json(&["machine", "add", "rohan"]);
@@ -124,19 +125,20 @@ fn a_reverse_send_waits_for_a_draft_but_bounds_a_stuck_peer() {
     use std::time::{Duration, Instant};
     let mut rohan = Session::new();
     rohan.env.extend(
-        [("HC_DRAFT_MS", "4000"), ("HC_QUIET_MS", "0"), ("HC_STARTED_MS", "0"), ("HC_HEARTBEAT_MS", "100")]
+        [("ENSO_DRAFT_MS", "4000"), ("ENSO_QUIET_MS", "0"), ("ENSO_STARTED_MS", "0"), ("ENSO_HEARTBEAT_MS", "100")]
             .map(|(k, v)| (k.into(), v.into())),
     );
     let mut s = Session::new();
     let (ssh, line_pid) = recording_ssh(&s, &rohan);
-    s.env.push(("HC_SSH".into(), ssh));
+    s.env.push(("ENSO_SSH".into(), ssh));
     s.env.extend(
-        [("HC_DRAFT_MS", "2500"), ("HC_QUIET_MS", "0"), ("HC_STARTED_MS", "0")].map(|(k, v)| (k.into(), v.into())),
+        [("ENSO_DRAFT_MS", "2500"), ("ENSO_QUIET_MS", "0"), ("ENSO_STARTED_MS", "0")]
+            .map(|(k, v)| (k.into(), v.into())),
     );
-    let config = rohan.root.join("config/herdr-core/config.toml");
+    let config = rohan.root.join("config/enso-server/config.toml");
     std::fs::create_dir_all(config.parent().unwrap()).unwrap();
     std::fs::write(config, "machine_timeout = 0.5\ndraft_wait = 0\n").unwrap();
-    let config = s.root.join("config/herdr-core/config.toml");
+    let config = s.root.join("config/enso-server/config.toml");
     std::fs::create_dir_all(config.parent().unwrap()).unwrap();
     std::fs::write(config, "draft_wait = 3\n").unwrap();
     rohan.json(&["server", "start"]);
@@ -148,7 +150,7 @@ fn a_reverse_send_waits_for_a_draft_but_bounds_a_stuck_peer() {
     let start = Instant::now();
     let sender = {
         let mut cmd = rohan.cmd();
-        cmd.env("HC_TERMINAL_ID", "t1").args(["send", &parent_there, "reverse"]);
+        cmd.env("ENSO_TERMINAL_ID", "t1").args(["send", &parent_there, "reverse"]);
         std::thread::spawn(move || cmd.output().unwrap())
     };
     std::thread::sleep(Duration::from_millis(1100));
@@ -160,7 +162,7 @@ fn a_reverse_send_waits_for_a_draft_but_bounds_a_stuck_peer() {
     person.typed(b"draft before disconnect");
     let sender = {
         let mut cmd = rohan.cmd();
-        cmd.env("HC_TERMINAL_ID", "t1").args(["send", &parent_there, "disconnected"]);
+        cmd.env("ENSO_TERMINAL_ID", "t1").args(["send", &parent_there, "disconnected"]);
         std::thread::spawn(move || cmd.output().unwrap())
     };
     std::thread::sleep(Duration::from_millis(200));
@@ -174,11 +176,11 @@ fn a_reverse_send_waits_for_a_draft_but_bounds_a_stuck_peer() {
     eprintln!("reverse disconnected: caller failed after {:?}", start.elapsed());
     wait_until("reconnected", || s.json(&["machine", "ls"])["machines"][0]["state"] == "connected");
     let pid = s.json(&["server", "status"])["pid"].as_i64().unwrap() as i32;
-    std::fs::write(s.root.join("config/herdr-core/config.toml"), "draft_wait = 10\n").unwrap();
+    std::fs::write(s.root.join("config/enso-server/config.toml"), "draft_wait = 10\n").unwrap();
     person.typed(b"another draft");
     let sender = {
         let mut cmd = rohan.cmd();
-        cmd.env("HC_TERMINAL_ID", "t1").args(["send", &parent_there, "held"]);
+        cmd.env("ENSO_TERMINAL_ID", "t1").args(["send", &parent_there, "held"]);
         std::thread::spawn(move || cmd.output().unwrap())
     };
     std::thread::sleep(Duration::from_millis(200));
@@ -201,12 +203,12 @@ fn a_reverse_send_waits_for_a_draft_but_bounds_a_stuck_peer() {
 fn a_frozen_machine_never_freezes_hc() {
     // rohan answers heartbeats every 200 ms; here, 2 s is all a machine gets.
     let mut rohan = Session::new();
-    rohan.env.push(("HC_HEARTBEAT_MS".into(), "200".into()));
+    rohan.env.push(("ENSO_HEARTBEAT_MS".into(), "200".into()));
     let pid = rohan.json(&["server", "status"])["pid"].as_i64().unwrap() as i32;
     let mut s = Session::new();
     s.env.push(fake_ssh(&s, &[("rohan", &rohan)]));
-    s.env.extend([("HC_RECONNECT_MS", "200"), ("HC_HEARTBEAT_MS", "200")].map(|(k, v)| (k.into(), v.into())));
-    let config = s.root.join("config/herdr-core/config.toml");
+    s.env.extend([("ENSO_RECONNECT_MS", "200"), ("ENSO_HEARTBEAT_MS", "200")].map(|(k, v)| (k.into(), v.into())));
+    let config = s.root.join("config/enso-server/config.toml");
     std::fs::create_dir_all(config.parent().unwrap()).unwrap();
     std::fs::write(config, "machine_timeout = 2\n").unwrap();
     s.json(&["machine", "add", "rohan"]);
@@ -242,7 +244,7 @@ fn a_frozen_machine_never_freezes_hc() {
 #[test]
 fn a_big_answer_on_a_slow_link_is_not_mistaken_for_a_frozen_machine() {
     let mut rohan = Session::new();
-    rohan.env.push(("HC_HEARTBEAT_MS".into(), "200".into()));
+    rohan.env.push(("ENSO_HEARTBEAT_MS".into(), "200".into()));
     let mut s = Session::new();
     let (var, fake) = fake_ssh(&s, &[("rohan", &rohan)]);
     // Everything rohan sends comes at ~320 KB/s; 2.2 s of silence is all a machine gets.
@@ -251,10 +253,10 @@ fn a_big_answer_on_a_slow_link_is_not_mistaken_for_a_frozen_machine() {
     std::fs::write(&slow, format!("#!/bin/sh\n{fake} \"$@\" | python3 -c '{throttle}'\n")).unwrap();
     std::fs::set_permissions(&slow, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
     s.env.push((var, slow.display().to_string()));
-    let config = s.root.join("config/herdr-core/config.toml");
+    let config = s.root.join("config/enso-server/config.toml");
     std::fs::create_dir_all(config.parent().unwrap()).unwrap();
     std::fs::write(config, "machine_timeout = 2\n").unwrap();
-    s.env.push(("HC_HEARTBEAT_MS".into(), "200".into()));
+    s.env.push(("ENSO_HEARTBEAT_MS".into(), "200".into()));
     rohan.json(&["server", "start"]);
     s.json(&["machine", "add", "rohan"]);
 
@@ -285,7 +287,7 @@ fn lists_only_the_requested_machine() {
     let list = s.json(&["ls", "--on", "rohan", "--all", "--label", "kind=job"]);
     assert_eq!(addresses(&list), [finished.as_str()]);
 
-    let table = s.hc(&["ls", "--all", "--on", "rohan", "--table"]);
+    let table = s.enso(&["ls", "--all", "--on", "rohan", "--table"]);
     assert!(table.status.success(), "{}", String::from_utf8_lossy(&table.stderr));
     let table = String::from_utf8(table.stdout).unwrap();
     assert!(table.contains(&live) && table.contains(&finished) && !table.contains("local"), "{table}");
@@ -348,7 +350,7 @@ fn two_machines_that_added_each_other_never_echo_events_back() {
 
 #[test]
 fn terminals_on_another_machine_work_like_local_ones() {
-    let (rohan, s) = with_rohan_env(&[("HC_TEST_SSH_DELAY", "0.4")]); // a login as slow as a real one
+    let (rohan, s) = with_rohan_env(&[("ENSO_TEST_SSH_DELAY", "0.4")]); // a login as slow as a real one
     let local = run(&s, &["sh", "-c", "sleep 100"]);
     let t = run(&s, &["--on", "rohan", "--name", "echo", "sh", "-c", "pwd; while read l; do echo got-$l; done"]);
     assert_eq!(t, "rohan/t1");
@@ -364,7 +366,7 @@ fn terminals_on_another_machine_work_like_local_ones() {
     let w = s.json(&["wait", &done]);
     assert_eq!((w["terminal"].as_str(), w["exit_code"].as_i64()), (Some(done.as_str()), Some(3)), "{w}");
     // A restart there closes the line; a call right then waits for the redial.
-    rohan.hc(&["server", "restart"]);
+    rohan.enso(&["server", "restart"]);
     assert!(text(&s, &t).contains("got-hello"), "no 'unreachable' in between");
     assert_eq!(s.json(&["kill", &t])["state"], "finished");
     s.json(&["rm", &t]);
@@ -378,7 +380,7 @@ fn parent_with_child_on_rohan(s: &Session, child: &str) -> (String, String) {
     wait_until("the parent reports", || get(s, &parent)["reported"] == true);
     let out = s
         .cmd()
-        .env("HC_TERMINAL_ID", &parent)
+        .env("ENSO_TERMINAL_ID", &parent)
         .args(["--json", "run", "--bg", "--on", "rohan", "sh", "-c", child])
         .output()
         .unwrap();
@@ -397,7 +399,7 @@ fn a_first_foreground_remote_child_can_reach_only_its_parent() {
     let probe = format!("{BIN} --json get {core_id}/{parent}");
     let out = s
         .cmd()
-        .env("HC_TERMINAL_ID", &parent)
+        .env("ENSO_TERMINAL_ID", &parent)
         .args(["--json", "run", "--on", "rohan", "--no-notify", "sh", "-c", &probe])
         .output()
         .unwrap();
@@ -422,7 +424,7 @@ fn failed_or_detached_remote_runs_do_not_grant_access_to_the_caller() {
         let parent = run(&s, &["sleep", "100"]);
         let out = s
             .cmd()
-            .env("HC_TERMINAL_ID", &parent)
+            .env("ENSO_TERMINAL_ID", &parent)
             .args(["--json", "run", "--on", "rohan", "--no-notify"])
             .args(&args)
             .output()
@@ -458,7 +460,7 @@ fn a_failed_remote_launch_preserves_a_concurrent_and_then_established_grant() {
     let probe = script(&rohan, &format!("touch '{}'; w release; {BIN} --json get {address}", started.display()));
     let mut foreground = s
         .cmd()
-        .env("HC_TERMINAL_ID", &parent)
+        .env("ENSO_TERMINAL_ID", &parent)
         .args(["--json", "run", "--on", "rohan", "--no-notify", "sh", "-c", &probe])
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -474,7 +476,7 @@ fn a_failed_remote_launch_preserves_a_concurrent_and_then_established_grant() {
     for pending in [true, false] {
         let failed = s
             .cmd()
-            .env("HC_TERMINAL_ID", &parent)
+            .env("ENSO_TERMINAL_ID", &parent)
             .args(["--json", "run", "--on", "rohan", "missing-program-for-callback-test"])
             .output()
             .unwrap();
@@ -495,14 +497,16 @@ fn a_failed_remote_launch_preserves_a_concurrent_and_then_established_grant() {
 
 #[test]
 fn a_child_on_another_machine_reports_back_to_its_parent() {
-    let (rohan, s) = with_rohan_env(&[("HC_QUIET_MS", "0")]);
+    let (rohan, s) = with_rohan_env(&[("ENSO_QUIET_MS", "0")]);
     let (parent, child) = parent_with_child_on_rohan(&s, &script(&s, "r state=working; w go; exit 3"));
     let parent_there = get(&rohan, "t1")["parent"].as_str().unwrap().to_string();
     assert!(parent_there.ends_with(&format!("/{parent}")), "{parent_there}");
 
-    let said = rohan.cmd().env("HC_TERMINAL_ID", "t1").args(["send", &parent_there, "hi-parent"]).output().unwrap();
+    let said = rohan.cmd().env("ENSO_TERMINAL_ID", "t1").args(["send", &parent_there, "hi-parent"]).output().unwrap();
     assert!(said.status.success(), "{}", String::from_utf8_lossy(&said.stderr));
-    wait_until("the child's message", || text(&s, &parent).contains(&format!("<hc from=\"{child}\">hi-parent</hc>")));
+    wait_until("the child's message", || {
+        text(&s, &parent).contains(&format!("<enso from=\"{child}\">hi-parent</enso>"))
+    });
 
     let other = run(&s, &["sh", "-c", &script(&s, "r state=idle; cat")]);
     let prefix = parent_there.split('/').next().unwrap();
@@ -511,7 +515,7 @@ fn a_child_on_another_machine_reports_back_to_its_parent() {
 
     touch(&s, "go");
     wait_until("the exit note", || {
-        text(&s, &parent).contains(&format!("<hc>{child} exited (exit 3). Read: hc read {child}</hc>"))
+        text(&s, &parent).contains(&format!("<enso>{child} exited (exit 3). Read: enso read {child}</enso>"))
     });
 }
 
@@ -522,27 +526,27 @@ fn a_send_from_a_plain_shell_on_another_machine_arrives_as_is() {
     wait_until("the agent reports", || get(&s, &agent)["reported"] == true);
     s.json(&["send", &agent, "hello-plain"]);
     wait_until("the text", || text(&s, &agent).contains("hello-plain"));
-    assert!(!text(&s, &agent).contains("<hc"), "a shell is not an agent: {}", text(&s, &agent));
+    assert!(!text(&s, &agent).contains("<enso"), "a shell is not an agent: {}", text(&s, &agent));
 }
 
 #[test]
 fn a_remote_templates_readiness_wait_leaves_its_child_able_to_report_back() {
     let mut rohan = Session::new();
     rohan.env.extend(
-        [("HC_READY_MS", "3000"), ("HC_STARTED_MS", "100"), ("HC_QUIET_MS", "0"), ("HC_HEARTBEAT_MS", "100")]
+        [("ENSO_READY_MS", "3000"), ("ENSO_STARTED_MS", "100"), ("ENSO_QUIET_MS", "0"), ("ENSO_HEARTBEAT_MS", "100")]
             .map(|(k, v)| (k.into(), v.into())),
     );
     let mut s = Session::new();
     s.env.push(fake_ssh(&s, &[("rohan", &rohan)]));
     s.env.extend(
-        [("HC_READY_MS", "3000"), ("HC_STARTED_MS", "0"), ("HC_QUIET_MS", "0"), ("HC_HEARTBEAT_MS", "100")]
+        [("ENSO_READY_MS", "3000"), ("ENSO_STARTED_MS", "0"), ("ENSO_QUIET_MS", "0"), ("ENSO_HEARTBEAT_MS", "100")]
             .map(|(k, v)| (k.into(), v.into())),
     );
-    let config = s.root.join("config/herdr-core/config.toml");
+    let config = s.root.join("config/enso-server/config.toml");
     std::fs::create_dir_all(config.parent().unwrap()).unwrap();
     // Readiness must exceed the base call timeout, with room for normal scheduling gaps.
     std::fs::write(config, "machine_timeout = 2\n").unwrap();
-    let templates = rohan.root.join("config/herdr-core/templates");
+    let templates = rohan.root.join("config/enso-server/templates");
     std::fs::create_dir_all(&templates).unwrap();
     rohan.json(&["server", "start"]);
     s.json(&["machine", "add", "rohan"]);
@@ -557,7 +561,7 @@ fn a_remote_templates_readiness_wait_leaves_its_child_able_to_report_back() {
             .unwrap();
         let out = s
             .cmd()
-            .env("HC_TERMINAL_ID", &parent)
+            .env("ENSO_TERMINAL_ID", &parent)
             .args(["--json", "run", "--bg", "--on", "rohan", name, "task"])
             .output()
             .unwrap();
@@ -570,9 +574,11 @@ fn a_remote_templates_readiness_wait_leaves_its_child_able_to_report_back() {
         let child = started["address"].as_str().unwrap();
         let local = child.strip_prefix("rohan/").unwrap();
         let parent_there = get(&rohan, local)["parent"].as_str().unwrap().to_string();
-        let said = rohan.cmd().env("HC_TERMINAL_ID", local).args(["send", &parent_there, name]).output().unwrap();
+        let said = rohan.cmd().env("ENSO_TERMINAL_ID", local).args(["send", &parent_there, name]).output().unwrap();
         assert!(said.status.success(), "{}", String::from_utf8_lossy(&said.stderr));
-        wait_until("child reports back", || text(&s, &parent).contains(&format!("<hc from=\"{child}\">{name}</hc>")));
+        wait_until("child reports back", || {
+            text(&s, &parent).contains(&format!("<enso from=\"{child}\">{name}</enso>"))
+        });
     }
 }
 
@@ -583,7 +589,7 @@ fn waiting_on_children_counts_the_ones_on_other_machines() {
     let wait = |mode: &str, timeout: &str| {
         let out = s
             .cmd()
-            .env("HC_TERMINAL_ID", &parent)
+            .env("ENSO_TERMINAL_ID", &parent)
             .args(["--json", "wait", "--children", mode, "--timeout", timeout])
             .output()
             .unwrap();
@@ -617,8 +623,12 @@ fn a_child_ends_with_its_parent_on_another_machine_too() {
     let (rohan, s) = with_rohan();
     // `--rm`: the parent is forgotten at once, but its children there still hear.
     let parent = run(&s, &["--rm", "sh", "-c", &script(&s, "r state=idle; w go")]);
-    let out =
-        s.cmd().env("HC_TERMINAL_ID", &parent).args(["run", "--bg", "--on", "rohan", "sleep", "100"]).output().unwrap();
+    let out = s
+        .cmd()
+        .env("ENSO_TERMINAL_ID", &parent)
+        .args(["run", "--bg", "--on", "rohan", "sleep", "100"])
+        .output()
+        .unwrap();
     assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
     touch(&s, "go");
     wait_until("the child there ended", || get(&rohan, "t1")["state"] == "finished");
@@ -626,14 +636,14 @@ fn a_child_ends_with_its_parent_on_another_machine_too() {
 
 #[test]
 fn a_note_made_while_the_line_is_down_arrives_when_it_is_back() {
-    let (rohan, s) = with_rohan_env(&[("HC_QUIET_MS", "0")]);
+    let (rohan, s) = with_rohan_env(&[("ENSO_QUIET_MS", "0")]);
     let (parent, child) = parent_with_child_on_rohan(&s, &script(&s, "r state=working; w go; exit 4"));
     std::fs::write(s.root.join("down"), "").unwrap();
-    rohan.hc(&["server", "restart"]);
+    rohan.enso(&["server", "restart"]);
     wait_until("rohan unreachable", || s.json(&["machine", "ls"])["machines"][0]["state"] == "unreachable");
     touch(&s, "go");
     wait_until("it exited there", || get(&rohan, "t1")["state"] == "finished");
-    rohan.hc(&["server", "restart"]); // the note is kept across a restart there too
+    rohan.enso(&["server", "restart"]); // the note is kept across a restart there too
     std::fs::remove_file(s.root.join("down")).unwrap();
     wait_until("the exit note", || text(&s, &parent).contains(&format!("{child} exited (exit 4)")));
 }
@@ -678,7 +688,7 @@ fn the_picker_starts_a_shell_on_another_machine() {
     v.shows("new on rohan");
     v.typed(b"on rohan\r");
     wait_until("a shell there", || addresses(&s.json(&["ls"])).contains(&"rohan/t1".to_string()));
-    v.typed(b"echo hi-from-$HC_TERMINAL_ID\r");
+    v.typed(b"echo hi-from-$ENSO_TERMINAL_ID\r");
     v.shows("hi-from-t1"); // rohan's t1: here it would be t2
 }
 
@@ -733,7 +743,7 @@ fn attaching_to_a_terminal_on_another_machine() {
 
 #[test]
 fn remote_observer_receives_grid_and_paint_including_after_reconnect() {
-    use herdr_core::wire;
+    use enso_server::wire;
     use std::time::Duration;
     let (rohan, s) = with_rohan();
     let t = run(&s, &["--on", "rohan", "sh", "-c", "echo retained; exec sleep 100"]);
@@ -787,7 +797,7 @@ fn a_viewer_there_keeps_up_past_one_window_of_output() {
     let mut v = Viewer::attach(&s, &t, 100, 30, json!({}));
     v.typed(b"go\r");
     v.shows("all-done");
-    assert!(v.received > herdr_core::wire::WINDOW, "more than a stream starts with");
+    assert!(v.received > enso_server::wire::WINDOW, "more than a stream starts with");
 }
 
 #[test]
@@ -804,7 +814,7 @@ fn reconnect_preserves_a_viewers_scrollback() {
 
     let down = s.root.join("down");
     std::fs::write(&down, "").unwrap();
-    rohan.hc(&["server", "restart"]);
+    rohan.enso(&["server", "restart"]);
     wait_until("rohan unreachable", || s.json(&["machine", "ls"])["machines"][0]["state"] == "unreachable");
     viewer.shows("[line lost]");
     assert_eq!(viewer.text(), before.replace("bottom-row", "[line lost]"));
@@ -824,7 +834,7 @@ fn a_viewer_rides_out_a_dropped_line_without_reattaching() {
     let mut v = Viewer::attach(&s, &t, 100, 30, json!({}));
     v.shows("ready");
     std::fs::write(s.root.join("down"), "").unwrap();
-    rohan.hc(&["server", "restart"]); // the line drops; the program keeps running there
+    rohan.enso(&["server", "restart"]); // the line drops; the program keeps running there
     wait_until("rohan unreachable", || s.json(&["machine", "ls"])["machines"][0]["state"] == "unreachable");
     v.shows("lost"); // the viewer hears it, and stays open
     assert!(v.closed.is_none(), "the stream stays open while the line is down");
@@ -848,11 +858,11 @@ fn returning_viewers_keep_the_last_active_viewers_size() {
     let mut viewers: Vec<_> = (0..8).map(|_| Viewer::attach(&s, &t, 200, 120, json!({}))).collect();
     let size = || (get(&rohan, "t1")["cols"].as_u64().unwrap(), get(&rohan, "t1")["rows"].as_u64().unwrap());
     let active = &mut viewers[0];
-    active.conn.send(active.channel, herdr_core::wire::RESIZE, &[109, 0, 33, 0]);
+    active.conn.send(active.channel, enso_server::wire::RESIZE, &[109, 0, 33, 0]);
     wait_until("the visible viewer leads", || size() == (109, 33));
 
     std::fs::write(s.root.join("down"), "").unwrap();
-    rohan.hc(&["server", "restart"]);
+    rohan.enso(&["server", "restart"]);
     wait_until("rohan unreachable", || s.json(&["machine", "ls"])["machines"][0]["state"] == "unreachable");
     std::fs::remove_file(s.root.join("down")).unwrap();
     wait_until("rohan back", || s.json(&["machine", "ls"])["machines"][0]["state"] == "connected");
@@ -871,11 +881,11 @@ fn a_viewer_back_after_a_dropped_line_does_not_take_the_size() {
     let t = run(&s, &["--on", "rohan", "sh", "-c", &shows_mark]);
     let size = |t: &str| (get(&rohan, t)["cols"].as_u64().unwrap(), get(&rohan, t)["rows"].as_u64().unwrap());
     let mut away = Viewer::attach(&s, &t, 100, 30, json!({}));
-    away.conn.send(away.channel, herdr_core::wire::RESIZE, &[120, 0, 40, 0]);
+    away.conn.send(away.channel, enso_server::wire::RESIZE, &[120, 0, 40, 0]);
     wait_until("its latest size there", || size("t1") == (120, 40));
 
     std::fs::write(s.root.join("down"), "").unwrap();
-    rohan.hc(&["server", "restart"]);
+    rohan.enso(&["server", "restart"]);
     wait_until("rohan unreachable", || s.json(&["machine", "ls"])["machines"][0]["state"] == "unreachable");
     let mut here = Viewer::attach(&rohan, "t1", 80, 24, json!({}));
     assert_eq!(size("t1"), (80, 24));
@@ -898,7 +908,7 @@ fn a_run_or_wait_there_rides_out_a_dropped_line() {
     let state = |s: &Session| s.json(&["machine", "ls"])["machines"][0]["state"].clone();
     let drop_line = || {
         std::fs::write(s.root.join("down"), "").unwrap();
-        rohan.hc(&["server", "restart"]);
+        rohan.enso(&["server", "restart"]);
         wait_until("rohan unreachable", || state(&s) == "unreachable");
         std::fs::remove_file(s.root.join("down")).unwrap();
     };
@@ -939,7 +949,7 @@ fn a_machine_that_drops_off_is_shown_not_waited_on_and_comes_back() {
     assert_eq!(s.json(&["machine", "ls"])["machines"][0]["state"], "connected");
 
     std::fs::write(s.root.join("down"), "").unwrap();
-    rohan.hc(&["server", "restart"]); // drops the line; the terminal keeps running there
+    rohan.enso(&["server", "restart"]); // drops the line; the terminal keeps running there
     wait_until("rohan unreachable", || s.json(&["machine", "ls"])["machines"][0]["state"] == "unreachable");
     let list = s.json(&["ls"]);
     assert_eq!(list["machines"][0]["state"], "unreachable", "{list}");

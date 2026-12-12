@@ -64,7 +64,7 @@ fn kill_spares_programs_that_ignore_hangup() {
 #[test]
 fn kill_wakes_stopped_foreground_job_after_foreground_poll() {
     let mut s = Session::new();
-    s.env.push(("HC_FOREGROUND_MS".into(), "10".into()));
+    s.env.push(("ENSO_FOREGROUND_MS".into(), "10".into()));
     let helper = s.root.join("stopped_fg_poll.py");
     let pid_file = s.root.join("stopped-fg-poll");
     // Mimic an interactive shell whose foreground job (in its own process group)
@@ -132,7 +132,7 @@ os.read(r_fd, 1)
 #[test]
 fn kill_escalation_spares_former_foreground_job_ignoring_hangup() {
     let mut s = Session::new();
-    s.env.push(("HC_FOREGROUND_MS".into(), "60000".into()));
+    s.env.push(("ENSO_FOREGROUND_MS".into(), "60000".into()));
     let helper = s.root.join("turnover_fg.py");
     let pid_file = s.root.join("turnover-fg");
     std::fs::write(
@@ -249,7 +249,7 @@ fn a_replacement_whose_holder_was_lost_is_recovered_and_cleaned_up() {
     s.json(&["server", "stop"]);
     // What a crash leaves: a holder had claimed the replacement program but
     // never reported it started, and something it launched is still running.
-    let path = s.root.join("state/herdr-core/test/terminals.json");
+    let path = s.root.join("state/enso-server/test/terminals.json");
     let mut reg: serde_json::Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
     let token = format!("0-replacement-{}", std::process::id());
     let rec = reg["terminals"].as_object_mut().unwrap().values_mut().next().unwrap();
@@ -260,7 +260,7 @@ fn a_replacement_whose_holder_was_lost_is_recovered_and_cleaned_up() {
     std::fs::write(&path, serde_json::to_vec(&reg).unwrap()).unwrap();
     let launched = std::process::Command::new("sh")
         .args(["-c", &format!("{} &", python(&s, "left", false, false))])
-        .env("HC_SCOPE", &token)
+        .env("ENSO_SCOPE", &token)
         .status()
         .unwrap();
     assert!(launched.success());
@@ -280,7 +280,7 @@ fn a_lost_holder_takes_its_programs_with_it() {
     let instance = holder["instance"].as_str().unwrap();
     unsafe { libc::kill(pid as i32, libc::SIGKILL) };
     wait_until("holder lost", || s.json(&["get", &t])["reason"] == "holder_lost");
-    let log = std::fs::read_to_string(s.root.join("state/herdr-core/test/core.log")).unwrap();
+    let log = std::fs::read_to_string(s.root.join("state/enso-server/test/core.log")).unwrap();
     let prefix = format!("core: holder pid={pid} instance={instance}: ");
     assert_eq!(
         log.lines()
@@ -323,10 +323,10 @@ fn a_holder_dying_during_stop_still_has_its_programs_ended_before_stop_returns()
 fn a_terminal_that_started_another_hc_session_does_not_take_it_down() {
     let s = Session::new();
     // Ending a terminal's own job must not take down the core that job started.
-    let inner = format!("HC_SESSION=inner {} events", s.bin.display());
+    let inner = format!("ENSO_SESSION=inner {} events", s.bin.display());
     let t = run(&s, &format!("({inner}) & exec sleep 300"));
     let mut status = s.cmd();
-    status.env("HC_SESSION", "inner").args(["server", "status"]);
+    status.env("ENSO_SESSION", "inner").args(["server", "status"]);
     wait_until("inner core", || status.output().unwrap().status.success());
     let inner_core =
         serde_json::from_slice::<serde_json::Value>(&status.output().unwrap().stdout).unwrap()["pid"].as_i64().unwrap();
@@ -334,7 +334,7 @@ fn a_terminal_that_started_another_hc_session_does_not_take_it_down() {
     std::thread::sleep(Duration::from_millis(1500));
     let alive = running(inner_core);
     let mut stop = s.cmd();
-    stop.env("HC_SESSION", "inner").args(["server", "stop"]);
+    stop.env("ENSO_SESSION", "inner").args(["server", "stop"]);
     stop.output().unwrap();
     assert!(alive, "ending the terminal killed the other session's core");
 }
@@ -359,7 +359,7 @@ fn a_run_while_stopping_is_refused() {
 #[test]
 fn a_program_that_starts_after_its_run_gave_up_is_ended() {
     let mut s = Session::new();
-    s.env.push(("HC_SPAWN_MS".into(), "500".into()));
+    s.env.push(("ENSO_SPAWN_MS".into(), "500".into()));
     s.json(&["run", "--bg", "true"]); // a holder now runs
     let holder = s.json(&["server", "status"])["holder"]["pid"].as_i64().unwrap();
     unsafe { libc::kill(holder as i32, libc::SIGSTOP) };

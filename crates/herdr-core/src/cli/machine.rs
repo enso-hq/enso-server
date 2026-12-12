@@ -1,4 +1,4 @@
-//! `hc machine …`: adding, listing, logging in to, updating other machines.
+//! `enso machine …`: adding, listing, logging in to, updating other machines.
 
 use super::*;
 use crate::api::{
@@ -7,14 +7,14 @@ use crate::api::{
 
 #[derive(Subcommand)]
 pub(super) enum MachineCmd {
-    /// Add a machine you reach with ssh: hc machine add vps.
+    /// Add a machine you reach with ssh: enso machine add vps.
     Add(MachineAddParams),
     /// List machines.
     Ls,
     /// Log in again (a password or code) after the machine says it needs one.
     /// On Windows: reconnect once its SSH keys work.
     Login(MachineParams),
-    /// Copy this hc there and restart hc there (its terminals keep running).
+    /// Copy this enso there and restart enso there (its terminals keep running).
     Update(MachineParams),
     /// Give a machine a new name here.
     Rename(MachineRenameParams),
@@ -63,9 +63,9 @@ pub(super) fn machine(
             }
             let m = match call("machine.add", to(&p)) {
                 Err(e) if (p.install || at_terminal()) && matches!(e.kind.as_str(), "hc_missing" | "incompatible") => {
-                    let what = if e.kind == "hc_missing" { "has no hc" } else { "has an hc too old to talk to" };
+                    let what = if e.kind == "hc_missing" { "has no enso" } else { "has an enso too old to talk to" };
                     if !p.install {
-                        eprint!("{target} {what}. Copy this hc ({}) there? [Y/n] ", env!("CARGO_PKG_VERSION"));
+                        eprint!("{target} {what}. Copy this enso ({}) there? [Y/n] ", env!("CARGO_PKG_VERSION"));
                         let mut answer = String::new();
                         std::io::stdin().read_line(&mut answer).map_err(|err| RpcError::internal(err.to_string()))?;
                         if answer.trim().to_lowercase().starts_with('n') {
@@ -78,7 +78,7 @@ pub(super) fn machine(
                 }
                 other => other?,
             };
-            let mut human = format!("added {}: {} answers, hc {}", s(&m["name"]), s(&m["target"]), s(&m["version"]));
+            let mut human = format!("added {}: {} answers, enso {}", s(&m["name"]), s(&m["target"]), s(&m["version"]));
             if m["keeps_running_after_logout"] == false {
                 human.push_str(&format!(
                     "\nwarning: programs on {} stop when your last login there ends. To fix it, run this on {} once: sudo loginctl enable-linger -- {}",
@@ -101,7 +101,7 @@ pub(super) fn machine(
                         let role = if m["admin"] == true { "admin" } else { "member" };
                         let inbound = m["inbound"].as_str().unwrap_or("everyone");
                         let outbound = m["outbound"].as_str().unwrap_or("everyone");
-                        let ver = m["version"].as_str().filter(|v| !v.is_empty()).map(|v| format!(" \u{b7} hc {v}")).unwrap_or_default();
+                        let ver = m["version"].as_str().filter(|v| !v.is_empty()).map(|v| format!(" \u{b7} enso {v}")).unwrap_or_default();
                         let exp = m["expires_at"]
                             .as_u64()
                             .map(|e| match format_remaining(e).as_str() {
@@ -115,7 +115,7 @@ pub(super) fn machine(
                         )
                     } else {
                         format!(
-                            "{:<16} {state}{logout}  \x1b[2m{}{session} \u{b7} hc {}\x1b[22m",
+                            "{:<16} {state}{logout}  \x1b[2m{}{session} \u{b7} enso {}\x1b[22m",
                             s(&m["name"]),
                             s(&m["target"]),
                             s(&m["version"])
@@ -123,7 +123,7 @@ pub(super) fn machine(
                     };
                     if let Some(member) = m["shadows_network"].as_str() {
                         row.push_str(&format!(
-                            "\n  hides network member {member}; run `hc machine rm --ssh {}` to switch",
+                            "\n  hides network member {member}; run `enso machine rm --ssh {}` to switch",
                             s(&m["name"])
                         ));
                     }
@@ -131,7 +131,7 @@ pub(super) fn machine(
                 })
                 .collect();
             let human = if rows.is_empty() {
-                "no machines yet: hc machine add <ssh-target> or hc login".into()
+                "no machines yet: enso machine add <ssh-target> or enso login".into()
             } else {
                 rows.join("\n")
             };
@@ -151,7 +151,7 @@ pub(super) fn machine(
                 return Err(RpcError::new(
                     "machine_unknown",
                     format!("unknown machine {:?}", p.machine),
-                    "see `hc machine ls`",
+                    "see `enso machine ls`",
                 ));
             };
             if m["network"] == true {
@@ -172,11 +172,11 @@ pub(super) fn machine(
                 return Err(RpcError::new(
                     "machine_unknown",
                     format!("unknown machine {:?}", p.machine),
-                    "see `hc machine ls`",
+                    "see `enso machine ls`",
                 ));
             };
             if m["network"] == true {
-                return Err(RpcError::new("denied", "update this machine from a terminal there", "hc update"));
+                return Err(RpcError::new("denied", "update this machine from a terminal there", "enso update"));
             }
             let version = crate::machines::install(paths, reach_of(&m), m["session"].as_str())?;
             let human = format!("{} now runs {version}; its terminals kept running", p.machine);

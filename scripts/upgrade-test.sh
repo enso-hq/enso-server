@@ -6,9 +6,9 @@ set -eu
 ref=${1:?usage: scripts/upgrade-test.sh <git ref of the previous release>}
 root=$(git rev-parse --show-toplevel)
 sha=$(git -C "$root" rev-parse --short "$ref")
-bin=/var/tmp/hc-upgrade/$sha/herdr-core
+bin=/var/tmp/enso-upgrade/$sha/enso-server
 if [ ! -x "$bin" ]; then
-    src=/var/tmp/hc-upgrade/$sha-src
+    src=/var/tmp/enso-upgrade/$sha-src
     rm -rf "$src"
     git -C "$root" worktree add --detach "$src" "$ref"
     # Ghostty: this checkout's when the ref pins the same commit, else fetched.
@@ -17,10 +17,10 @@ if [ ! -x "$bin" ]; then
     else
         git -C "$src" submodule update --init --depth 1 vendor/ghostty
     fi
-    (cd "$src" && CARGO_TARGET_DIR=/var/tmp/hc-upgrade/target cargo build --locked -q --bin herdr-core)
+    (cd "$src" && CARGO_TARGET_DIR=/var/tmp/enso-upgrade/target cargo build --locked -q --bin enso-server)
     mkdir -p "$(dirname "$bin")"
-    cp /var/tmp/hc-upgrade/target/debug/herdr-core "$bin"
+    cp /var/tmp/enso-upgrade/target/debug/enso-server "$bin"
     git -C "$root" worktree remove --force "$src"
 fi
 cd "$root"
-HC_OLD_BIN="$bin" cargo test --locked -q --test upgrade -- --nocapture
+ENSO_OLD_BIN="$bin" cargo test --locked -q --test upgrade -- --nocapture

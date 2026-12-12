@@ -99,7 +99,7 @@ pub(super) async fn forward_once(core: &Core, m: &Machine, method: &str, mut par
     if method == "terminal.run" && own_shell && !line.features.iter().any(|f| f == "shell") {
         return Err(RpcError::new(
             "needs_update",
-            format!("{}'s hc is older and can't pick its own shell", m.name),
+            format!("{}'s enso is older and can't pick its own shell", m.name),
             crate::machines::update_hint(&m.name, m.is_network()),
         ));
     }
@@ -111,7 +111,7 @@ pub(super) async fn forward_once(core: &Core, m: &Machine, method: &str, mut par
     let reply = result.map_err(|e| match e.kind.as_str() {
         "unknown_method" => RpcError::new(
             "needs_update",
-            format!("{}'s hc is older and has no {method}", m.name),
+            format!("{}'s enso is older and has no {method}", m.name),
             crate::machines::update_hint(&m.name, m.is_network()),
         ),
         _ => e,

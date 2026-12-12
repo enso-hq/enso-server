@@ -5,7 +5,7 @@ use std::sync::atomic::AtomicBool;
 
 #[tokio::test]
 async fn orphan_notifications_require_the_parent_cores_current_connection() {
-    let root = crate::test_tmp().join(format!("hc-orphan-{}", crate::platform::random_hex()));
+    let root = crate::test_tmp().join(format!("enso-orphan-{}", crate::platform::random_hex()));
     let paths = Paths {
         socket: root.join("core.sock"),
         holder_socket: root.join("holder.sock"),
@@ -36,7 +36,7 @@ async fn orphan_notifications_require_the_parent_cores_current_connection() {
 #[tokio::test]
 async fn removing_or_replacing_a_machine_drops_its_status_poll() {
     for replacement in [false, true] {
-        let root = std::path::PathBuf::from(format!("/var/tmp/hc-poll-{}", crate::platform::random_hex()));
+        let root = std::path::PathBuf::from(format!("/var/tmp/enso-poll-{}", crate::platform::random_hex()));
         let paths = Paths {
             socket: root.join("core.sock"),
             holder_socket: root.join("holder.sock"),
@@ -144,7 +144,7 @@ fn automatic_input_requires_support_at_every_hop() {
 async fn automatic_input_survives_relays_but_not_a_capability_downgrade() {
     for (feature, confirmed) in [(false, true), (true, false), (true, true)] {
         let root = crate::test_tmp().join(format!(
-            "hc-automatic-relay-{}-{}",
+            "enso-automatic-relay-{}-{}",
             std::process::id(),
             crate::platform::random_hex()
         ));
@@ -214,7 +214,7 @@ async fn automatic_input_survives_relays_but_not_a_capability_downgrade() {
 
 #[tokio::test]
 async fn detaching_a_relay_drops_output_waiting_for_credit() {
-    let root = crate::test_tmp().join(format!("hc-relay-detach-{}", crate::platform::random_hex()));
+    let root = crate::test_tmp().join(format!("enso-relay-detach-{}", crate::platform::random_hex()));
     let paths = Paths {
         socket: root.join("core.sock"),
         holder_socket: root.join("holder.sock"),
@@ -261,7 +261,7 @@ async fn detaching_a_relay_drops_output_waiting_for_credit() {
 
 #[tokio::test]
 async fn reattach_applies_missed_sizes_without_replaying_delivered_activity() {
-    let root = crate::test_tmp().join(format!("hc-reattach-{}", crate::platform::random_hex()));
+    let root = crate::test_tmp().join(format!("enso-reattach-{}", crate::platform::random_hex()));
     let paths = Paths {
         socket: root.join("core.sock"),
         holder_socket: root.join("holder.sock"),
@@ -384,7 +384,7 @@ async fn reconnect_rejects_downgrade_before_mapping_fallback_data() {
 #[tokio::test]
 async fn failed_reattach_drains_pending_data_before_close() {
     let root =
-        crate::test_tmp().join(format!("hc-reattach-drain-{}-{}", std::process::id(), crate::platform::random_hex()));
+        crate::test_tmp().join(format!("enso-reattach-drain-{}-{}", std::process::id(), crate::platform::random_hex()));
     let paths = Paths {
         socket: root.join("core.sock"),
         holder_socket: root.join("holder.sock"),
@@ -458,7 +458,7 @@ async fn failed_reattach_drains_pending_data_before_close() {
 #[test]
 fn remote_misses_and_renames_keep_subscribers_on_the_current_machine() {
     let root =
-        crate::test_tmp().join(format!("hc-doc-missed-{}-{}", std::process::id(), crate::platform::random_hex()));
+        crate::test_tmp().join(format!("enso-doc-missed-{}-{}", std::process::id(), crate::platform::random_hex()));
     let paths = Paths {
         socket: root.join("core.sock"),
         holder_socket: root.join("holder.sock"),
@@ -578,7 +578,7 @@ fn the_line_lost_notice_fits_narrow_grids_without_changing_autowrap() {
 
 #[test]
 fn frames_on_a_connection_that_never_relayed_do_not_wait_for_the_state_lock() {
-    let root = crate::test_tmp().join(format!("hc-relay-{}", crate::platform::random_hex()));
+    let root = crate::test_tmp().join(format!("enso-relay-{}", crate::platform::random_hex()));
     let paths = Paths {
         socket: root.join("core.sock"),
         holder_socket: root.join("holder.sock"),
@@ -604,7 +604,7 @@ fn frames_on_a_connection_that_never_relayed_do_not_wait_for_the_state_lock() {
 
 #[test]
 fn frames_on_a_local_channel_do_not_wait_for_the_state_lock_when_another_channel_is_relayed() {
-    let root = crate::test_tmp().join(format!("hc-relay-shared-{}", crate::platform::random_hex()));
+    let root = crate::test_tmp().join(format!("enso-relay-shared-{}", crate::platform::random_hex()));
     let paths = Paths {
         socket: root.join("core.sock"),
         holder_socket: root.join("holder.sock"),
@@ -635,7 +635,7 @@ fn frames_on_a_local_channel_do_not_wait_for_the_state_lock_when_another_channel
 
 #[tokio::test]
 async fn outbound_off_callbacks_mirror_caps_key_grants_and_ssh_peer_protection() {
-    let root = crate::test_tmp().join(format!("hc-sec-p1-{}", crate::platform::random_hex()));
+    let root = crate::test_tmp().join(format!("enso-sec-p1-{}", crate::platform::random_hex()));
     let paths = Paths {
         socket: root.join("core.sock"),
         holder_socket: root.join("holder.sock"),
@@ -926,7 +926,7 @@ async fn outbound_off_callbacks_mirror_caps_key_grants_and_ssh_peer_protection()
 
 #[tokio::test]
 async fn tell_peer_frames_each_child_note_separately() {
-    let root = crate::test_tmp().join(format!("hc-tell-peer-{}", crate::platform::random_hex()));
+    let root = crate::test_tmp().join(format!("enso-tell-peer-{}", crate::platform::random_hex()));
     let paths = Paths {
         socket: root.join("core.sock"),
         holder_socket: root.join("holder.sock"),
@@ -944,14 +944,14 @@ async fn tell_peer_frames_each_child_note_separately() {
             Peer { name: "desk".into(), calls_me: "box".into(), outbox: Vec::new(), network: true },
         );
         st.peer_lines.insert("peer-1".into(), (1, pline));
-        route::tell_peer(&core, &mut st, "desk/t1", &["<hc>note-1</hc>".into(), "<hc>note-2</hc>".into()]);
+        route::tell_peer(&core, &mut st, "desk/t1", &["<enso>note-1</enso>".into(), "<enso>note-2</enso>".into()]);
     }
     let f1 = prx.try_recv().expect("first child note frame");
     let f2 = prx.try_recv().expect("second child note frame");
     let m1: Value = serde_json::from_slice(&f1[wire::HEADER..]).unwrap();
     let m2: Value = serde_json::from_slice(&f2[wire::HEADER..]).unwrap();
-    assert_eq!(m1["params"]["text"], "<hc>note-1</hc>");
-    assert_eq!(m2["params"]["text"], "<hc>note-2</hc>");
+    assert_eq!(m1["params"]["text"], "<enso>note-1</enso>");
+    assert_eq!(m2["params"]["text"], "<enso>note-2</enso>");
     assert!(prx.try_recv().is_err());
 
     drop(core);

@@ -8,7 +8,7 @@ thread_local! {
 
 #[test]
 fn resize_drags_serialize_nothing_without_observers_and_only_latest_when_stalled() {
-    let root = crate::test_tmp().join(format!("hc-resize-{}", crate::platform::random_hex()));
+    let root = crate::test_tmp().join(format!("enso-resize-{}", crate::platform::random_hex()));
     let paths = crate::paths::Paths {
         socket: root.join("core.sock"),
         holder_socket: root.join("holder.sock"),
@@ -95,7 +95,7 @@ fn resize_drags_serialize_nothing_without_observers_and_only_latest_when_stalled
 
 #[test]
 fn a_writer_with_no_repaint_waiting_does_not_wait_for_the_state_lock() {
-    let root = crate::test_tmp().join(format!("hc-repaint-lock-{}", crate::platform::random_hex()));
+    let root = crate::test_tmp().join(format!("enso-repaint-lock-{}", crate::platform::random_hex()));
     let paths = crate::paths::Paths {
         socket: root.join("core.sock"),
         holder_socket: root.join("holder.sock"),

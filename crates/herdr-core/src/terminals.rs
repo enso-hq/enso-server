@@ -343,7 +343,7 @@ impl Registry {
         };
         found
             .map(Terminal::id)
-            .ok_or_else(|| RpcError::new("not_found", format!("no terminal {local:?}"), "see `hc ls --all`"))
+            .ok_or_else(|| RpcError::new("not_found", format!("no terminal {local:?}"), "see `enso ls --all`"))
     }
 
     pub fn finish(&mut self, id: u32, code: Option<i32>, signal: Option<i32>, reason: &str, now_ms: u64) {
@@ -481,9 +481,9 @@ impl JsonSchema for Public {
     }
 }
 
-/// `RETAIN_MS`, or `HC_RETAIN_MS` (tests can't wait a day).
+/// `RETAIN_MS`, or `ENSO_RETAIN_MS` (tests can't wait a day).
 fn retain_ms() -> u64 {
-    std::env::var("HC_RETAIN_MS").ok().and_then(|v| v.parse().ok()).unwrap_or(RETAIN_MS)
+    std::env::var("ENSO_RETAIN_MS").ok().and_then(|v| v.parse().ok()).unwrap_or(RETAIN_MS)
 }
 
 fn default_true() -> bool {

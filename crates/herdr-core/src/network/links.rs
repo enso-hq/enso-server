@@ -311,7 +311,7 @@ impl Network {
         if let Some(ssh) = st.machines.iter().find(|m| !super::is_network_machine(m) && m.id == info.id) {
             let member_name = view.local.display_name_for(&view.state, peer_key);
             let reason = format!(
-                "network member {member_name} shares a core with SSH machine {}; run `hc machine rm --ssh {}` to switch",
+                "network member {member_name} shares a core with SSH machine {}; run `enso machine rm --ssh {}` to switch",
                 ssh.name, ssh.name
             );
             if changed {
@@ -416,7 +416,7 @@ impl Network {
             {
                 let member_name = view.local.display_name_for(&view.state, key);
                 let reason = format!(
-                    "network member {member_name} shares a core with SSH machine {} on {}; run `hc machine rm --ssh {}` on {} to switch",
+                    "network member {member_name} shares a core with SSH machine {} on {}; run `enso machine rm --ssh {}` on {} to switch",
                     ssh_name.name, core.info.name, ssh_name.name, core.info.name
                 );
                 conn.close(2u32.into(), reason.as_bytes());
@@ -924,7 +924,7 @@ mod tests {
             self_name: Some("desktop".into()),
         };
 
-        let tmp = crate::test_tmp().join(format!("hc-remote-invite-{}", crate::platform::random_hex()));
+        let tmp = crate::test_tmp().join(format!("enso-remote-invite-{}", crate::platform::random_hex()));
         std::fs::create_dir_all(&tmp).unwrap();
         let paths = crate::paths::Paths {
             socket: tmp.join("s.sock"),

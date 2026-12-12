@@ -6,21 +6,21 @@ fn planned_restarts_preserve_the_environment_for_new_terminals() {
     let exe = installed(&s);
     let started = cmd_at(&exe, &s.name, &s.root)
         .env_remove("NO_COLOR")
-        .env_remove("HC_UPDATER_ONLY")
-        .env("HC_SESSION_VALUE", "original")
+        .env_remove("ENSO_UPDATER_ONLY")
+        .env("ENSO_SESSION_VALUE", "original")
         .args(["server", "start"])
         .output()
         .unwrap();
     assert!(started.status.success(), "{}", String::from_utf8_lossy(&started.stderr));
     let probe =
-        s.file("environment.ps1", r#"Write-Output "ENV:$env:NO_COLOR|$env:HC_SESSION_VALUE|$env:HC_UPDATER_ONLY""#);
+        s.file("environment.ps1", r#"Write-Output "ENV:$env:NO_COLOR|$env:ENSO_SESSION_VALUE|$env:ENSO_UPDATER_ONLY""#);
     let new = release(&s.root.join("new"), "new-build");
     for args in [vec!["server", "restart"], vec!["update", "--from", new.to_str().unwrap()]] {
         let before = s.json(&["server", "status"])["pid"].clone();
         let out = cmd_at(&exe, &s.name, &s.root)
             .env("NO_COLOR", "1")
-            .env("HC_SESSION_VALUE", "updater")
-            .env("HC_UPDATER_ONLY", "leaked")
+            .env("ENSO_SESSION_VALUE", "updater")
+            .env("ENSO_UPDATER_ONLY", "leaked")
             .args(&args)
             .output()
             .unwrap();
@@ -29,14 +29,14 @@ fn planned_restarts_preserve_the_environment_for_new_terminals() {
         let (code, out) = s.out(&["run", "--timeout", "15", "powershell", "-NoProfile", "-File", &probe]);
         assert_eq!(code, 0, "{out}");
         assert!(out.contains("ENV:|original|"), "{args:?}: {out}");
-        let (directory, prefix) = herdr_core::platform::endpoints(&s.root);
-        let stream = herdr_core::platform::connect(&directory.join(format!("{prefix}{}.sock", s.name))).unwrap();
-        let terminal = herdr_core::client::call(
+        let (directory, prefix) = enso_server::platform::endpoints(&s.root);
+        let stream = enso_server::platform::connect(&directory.join(format!("{prefix}{}.sock", s.name))).unwrap();
+        let terminal = enso_server::client::call(
             &stream,
             "terminal.run",
             json!({
                 "argv": ["powershell", "-NoProfile", "-File", probe],
-                "env": {"NO_COLOR": "1", "HC_SESSION_VALUE": "override"},
+                "env": {"NO_COLOR": "1", "ENSO_SESSION_VALUE": "override"},
             }),
         )
         .unwrap();
@@ -45,7 +45,7 @@ fn planned_restarts_preserve_the_environment_for_new_terminals() {
     s.json(&["server", "stop"]);
     let out = cmd_at(&exe, &s.name, &s.root)
         .env("NO_COLOR", "1")
-        .env("HC_SESSION_VALUE", "fresh")
+        .env("ENSO_SESSION_VALUE", "fresh")
         .args(["server", "start"])
         .output()
         .unwrap();
@@ -63,7 +63,7 @@ fn fresh_restart_uses_the_callers_environment_and_keeps_running_programs() {
     let s = Session::new();
     let started = cmd(&s.name, &s.root)
         .env("NO_COLOR", "1")
-        .env("HC_SESSION_VALUE", "dirty")
+        .env("ENSO_SESSION_VALUE", "dirty")
         .args(["server", "start"])
         .output()
         .unwrap();
@@ -72,13 +72,13 @@ fn fresh_restart_uses_the_callers_environment_and_keeps_running_programs() {
     let pid = s.json(&["get", &t])["pid"].clone();
     let out = cmd(&s.name, &s.root)
         .env_remove("NO_COLOR")
-        .env("HC_SESSION_VALUE", "fresh")
+        .env("ENSO_SESSION_VALUE", "fresh")
         .args(["server", "restart", "--fresh"])
         .output()
         .unwrap();
     assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
     assert_eq!(s.json(&["get", &t])["pid"], pid);
-    let probe = s.file("fresh.ps1", r#"Write-Output "ENV:$env:NO_COLOR|$env:HC_SESSION_VALUE""#);
+    let probe = s.file("fresh.ps1", r#"Write-Output "ENV:$env:NO_COLOR|$env:ENSO_SESSION_VALUE""#);
     let (code, out) = s.out(&["run", "--timeout", "15", "powershell", "-NoProfile", "-File", &probe]);
     assert_eq!(code, 0, "{out}");
     assert!(out.contains("ENV:|fresh"), "{out}");
@@ -87,19 +87,20 @@ fn fresh_restart_uses_the_callers_environment_and_keeps_running_programs() {
 #[test]
 fn a_copied_disks_restart_environment_does_not_replace_the_new_machines() {
     let s = Session::new();
-    let machine = herdr_core::platform::machine_id().expect("Windows machine ID");
-    let state = s.root.join("state/herdr-core").join(&s.name);
+    let machine = enso_server::platform::machine_id().expect("Windows machine ID");
+    let state = s.root.join("state/enso-server").join(&s.name);
     std::fs::create_dir_all(&state).unwrap();
     let snapshot = json!({
         "machine_id": format!("other-{machine}"),
         "boot_id": null,
         "written_ms": std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as u64,
-        "vars": [(std::ffi::OsString::from("HC_SESSION_VALUE"), std::ffi::OsString::from("copied-machine"))],
+        "vars": [(std::ffi::OsString::from("ENSO_SESSION_VALUE"), std::ffi::OsString::from("copied-machine"))],
     });
     std::fs::write(state.join("restart-env.json"), serde_json::to_vec(&snapshot).unwrap()).unwrap();
-    let out = cmd(&s.name, &s.root).env("HC_SESSION_VALUE", "new-machine").args(["server", "start"]).output().unwrap();
+    let out =
+        cmd(&s.name, &s.root).env("ENSO_SESSION_VALUE", "new-machine").args(["server", "start"]).output().unwrap();
     assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
-    let (code, out) = s.out(&["run", "cmd", "/d", "/c", "echo %HC_SESSION_VALUE%"]);
+    let (code, out) = s.out(&["run", "cmd", "/d", "/c", "echo %ENSO_SESSION_VALUE%"]);
     assert_eq!(code, 0, "{out}");
     assert!(out.contains("new-machine"), "{out}");
 }
@@ -122,11 +123,11 @@ fn a_core_started_from_cmd_keeps_its_environment_across_restart() {
     }
     // cd records cmd.exe's hidden =C: working-directory entry for the drive.
     let script = format!("cd /d \"{}\" && \"{BIN}\" server start", s.root.display());
-    let out = launcher.env("HC_SESSION_VALUE", "saved-from-cmd").args(["/d", "/c"]).raw_arg(script).output().unwrap();
+    let out = launcher.env("ENSO_SESSION_VALUE", "saved-from-cmd").args(["/d", "/c"]).raw_arg(script).output().unwrap();
     assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
-    let out = cmd(&s.name, &s.root).env("HC_SESSION_VALUE", "caller").args(["server", "restart"]).output().unwrap();
+    let out = cmd(&s.name, &s.root).env("ENSO_SESSION_VALUE", "caller").args(["server", "restart"]).output().unwrap();
     assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
-    let (code, out) = s.out(&["run", "cmd", "/d", "/c", "echo %HC_SESSION_VALUE%"]);
+    let (code, out) = s.out(&["run", "cmd", "/d", "/c", "echo %ENSO_SESSION_VALUE%"]);
     assert_eq!(code, 0, "{out}");
     assert!(out.contains("saved-from-cmd"), "{out}");
 }
@@ -135,7 +136,7 @@ fn a_core_started_from_cmd_keeps_its_environment_across_restart() {
 fn a_failed_environment_handoff_still_restarts_the_core() {
     let s = Session::new();
     let before = s.json(&["server", "start"])["pid"].clone();
-    let blocked = s.root.join("state/herdr-core").join(&s.name).join("restart-env.json");
+    let blocked = s.root.join("state/enso-server").join(&s.name).join("restart-env.json");
     std::fs::create_dir(&blocked).unwrap();
     let (code, _) = s.out(&["server", "restart"]);
     assert_eq!(code, 0);
@@ -168,7 +169,7 @@ fn restart_and_a_core_crash_keep_terminals_and_stop_leaves_nothing() {
 
 #[test]
 fn takeover_cancels_an_old_holder_pipe_stalled_under_conpty_output() {
-    use herdr_core::{holder_proto as proto, platform};
+    use enso_server::{holder_proto as proto, platform};
     use std::io::Write;
 
     struct Holder(std::process::Child);
@@ -183,7 +184,7 @@ fn takeover_cancels_an_old_holder_pipe_stalled_under_conpty_output() {
     let (dir, prefix) = platform::endpoints(&s.root);
     let socket = dir.join(format!("{prefix}{}-raw.sock", s.name));
     let holder = cmd(&s.name, &s.root)
-        .env("HC_HOLDER_GRACE_MS", "60000")
+        .env("ENSO_HOLDER_GRACE_MS", "60000")
         .arg("hold")
         .arg("--socket")
         .arg(&socket)

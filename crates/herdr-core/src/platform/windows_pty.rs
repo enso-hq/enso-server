@@ -26,7 +26,7 @@ struct ConPty {
     close: ClosePc,
 }
 
-/// The ConPTY shipped beside hc (`conpty\conpty.dll`): Windows' own drops
+/// The ConPTY shipped beside enso (`conpty\conpty.dll`): Windows' own drops
 /// input escape sequences agents answer with. Windows' own if none is there.
 /// A broken or incompatible one fails each start, never the process.
 fn conpty() -> io::Result<&'static ConPty> {
@@ -269,7 +269,7 @@ pub fn spawn_pty(
         let console = Arc::new(PseudoConsole(std::sync::Mutex::new(Some(hpc as usize))));
 
         // Everything it starts goes with it: killed when the job's last handle
-        // closes (us, or the holder dying). Breakaway lets hc's own core and
+        // closes (us, or the holder dying). Breakaway lets enso's own core and
         // holders, started from inside, outlive it.
         let job = CreateJobObjectW(null(), null());
         if job.is_null() {

@@ -38,11 +38,11 @@ pub fn current() -> Option<LoginSession> {
         let audit = match audit() {
             Ok(audit) if ![0, u32::MAX].contains(&audit.session) => audit,
             result => {
-                eprintln!("hc: login session identity unavailable: {:?}", result.err());
+                eprintln!("enso: login session identity unavailable: {:?}", result.err());
                 return None;
             }
         };
-        let launchd = std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--hc-launchd"));
+        let launchd = std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--enso-launchd"));
         Some(identity(audit, launchd))
     })
 }
@@ -88,7 +88,7 @@ fn repair(paths: &Paths, local: LoginSession) -> Result<super::Stream, RpcError>
             break;
         }
         repairs += 1;
-        eprintln!("hc: refreshing core after a new macOS login");
+        eprintln!("enso: refreshing core after a new macOS login");
         // Set before the request; if the old core already closed, the read below ends at once.
         let _ = control.set_read_timeout(Some(Duration::from_secs(30)));
         let requested = client::call(&control, "server.restart", serde_json::json!({}));
@@ -134,7 +134,7 @@ mod tests {
 
     #[test]
     fn the_last_repair_is_observed_after_interrupted_handshakes() {
-        let root = crate::test_tmp().join(format!("hc-login-{}", super::super::random_hex()));
+        let root = crate::test_tmp().join(format!("enso-login-{}", super::super::random_hex()));
         let paths = Paths {
             state: root.join("state"),
             config: root.join("config.toml"),

@@ -10,7 +10,7 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use cloud::{HostedRelay, MockCloud};
 use common::{Session, wait_until, wait_until_for};
-use herdr_core::network::chain::{Invite, hex_encode};
+use enso_server::network::chain::{Invite, hex_encode};
 use http_body_util::Full;
 use hyper::body::{Bytes, Incoming};
 use hyper::service::Service;
@@ -196,7 +196,7 @@ fn exec_stdout(s: &Session, machine: &str, argv: &[&str]) -> String {
 
 fn join_via_stdin(s: &Session, invite: &str, name: &str) -> Value {
     let out = s.hc_input(&["--json", "join", "--name", name], format!("{invite}\n").as_bytes());
-    assert!(out.status.success(), "hc join failed: {}\n{}", out.status, String::from_utf8_lossy(&out.stderr));
+    assert!(out.status.success(), "enso join failed: {}\n{}", out.status, String::from_utf8_lossy(&out.stderr));
     serde_json::from_slice(&out.stdout).unwrap()
 }
 
@@ -260,7 +260,7 @@ fn hosted_login_invite_join_remote_run_access_narrowing_and_p2p_revoke_while_mir
     assert_eq!(machine_state(&b, "admin").as_deref(), Some("blocked"));
     let _ = b.err(&["--json", "exec", "--on", "admin", "--", "echo", "nope"]);
     wait_until("admin sees worker reject after block", || {
-        !a.hc(&["--json", "exec", "--on", "worker", "--", "echo", "nope"]).status.success()
+        !a.enso(&["--json", "exec", "--on", "worker", "--", "echo", "nope"]).status.success()
     });
 
     let unblocked = b.json(&["machine", "block", "admin", "--off"]);
@@ -442,7 +442,7 @@ fn invited_admin_hosted_relogin_succeeds() {
     wait_connected(&a, "admin-b");
     wait_connected(&b, "founder");
 
-    // Invited (non-founder) admin runs `hc login` to re-attach (must send genesis: None).
+    // Invited (non-founder) admin runs `enso login` to re-attach (must send genesis: None).
     let relogin_b = b.json(&["login", "--cloud", &cloud.url, "--name", "admin-b"]);
     assert_eq!(relogin_b["admin"], true);
     assert_eq!(relogin_b["network_id"], login_a["network_id"]);
@@ -667,8 +667,8 @@ fn multi_relay_persists_peer_home_relay_and_recovers_from_stale_hint() {
     let b_key = b.json(&["network", "status"])["own_key"].as_str().unwrap().to_string();
     assert_eq!(exec_stdout(&a, "box-b", &["echo", "initial-ok"]).trim(), "initial-ok");
 
-    let a_state = a.root.join("state/herdr-core/test");
-    let b_state = b.root.join("state/herdr-core/test");
+    let a_state = a.root.join("state/enso-server/test");
+    let b_state = b.root.join("state/enso-server/test");
     let a_relays_path = a_state.join("network-peer-relays.json");
     let b_relays_path = b_state.join("network-peer-relays.json");
     let read_peer_relay = |path: &std::path::Path, key: &str| -> Option<String> {

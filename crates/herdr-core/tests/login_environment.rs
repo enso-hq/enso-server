@@ -49,7 +49,7 @@ fn login_profile_output_is_bounded_while_it_runs() {
         let s = ssh_session(&format!("head -c 4194304 /dev/zero{redirect}\ntouch \"$HOME/overrun\"\n"));
         assert_eq!(value(&s), "");
         assert!(!s.root.join("overrun").exists(), "writer ran beyond the capture budget");
-        let log = std::fs::read_to_string(s.root.join("state/herdr-core/test/core.log")).unwrap();
+        let log = std::fs::read_to_string(s.root.join("state/enso-server/test/core.log")).unwrap();
         assert!(log.contains("exceeded 1 MiB"), "missing output-limit diagnostic");
         assert!(log.len() < (1 << 20) + 1024);
     }
@@ -64,21 +64,21 @@ fn login_profile_exit_chatter_preserves_exports() {
 #[test]
 fn holder_recaptures_login_environment_after_a_crash() {
     let mut s = ssh_session("export LOGIN_TEST=x\n");
-    s.env.extend([("BIRTH_ONLY".into(), "inherited".into()), ("HC_HOLDER_GRACE_MS".into(), "100".into())]);
+    s.env.extend([("BIRTH_ONLY".into(), "inherited".into()), ("ENSO_HOLDER_GRACE_MS".into(), "100".into())]);
     s.json(&["server", "start"]);
-    let out = s.hc(&["exec", "printf '%s' \"$BIRTH_ONLY\""]);
+    let out = s.enso(&["exec", "printf '%s' \"$BIRTH_ONLY\""]);
     assert_eq!(out.stdout, b"inherited");
     let terminal = run(&s, &["sleep", "60"]);
     std::fs::write(s.root.join(".bash_profile"), "export LOGIN_TEST=y\n").unwrap();
     let pid = s.json(&["server", "status"])["pid"].as_i64().unwrap() as i32;
     assert_eq!(unsafe { libc::kill(pid, libc::SIGKILL) }, 0);
     wait_until("holder starts a replacement core", || {
-        let Ok(stream) = herdr_core::platform::connect(&s.socket()) else { return false };
-        herdr_core::client::call(&stream, "server.status", serde_json::json!({}))
+        let Ok(stream) = enso_server::platform::connect(&s.socket()) else { return false };
+        enso_server::client::call(&stream, "server.status", serde_json::json!({}))
             .is_ok_and(|status| status["pid"].as_i64() != Some(pid as i64))
     });
     assert_eq!(value(&s), "y");
-    let out = s.hc(&["exec", "printf '%s' \"${BIRTH_ONLY-unset}\""]);
+    let out = s.enso(&["exec", "printf '%s' \"${BIRTH_ONLY-unset}\""]);
     assert!(out.status.success(), "{out:?}");
     assert_eq!(out.stdout, b"unset");
     s.json(&["kill", &terminal]);
@@ -92,7 +92,7 @@ fn ssh_session(profile: &str) -> Session {
 }
 
 fn value(s: &Session) -> String {
-    let out = s.hc(&["exec", "/bin/sh", "-c", "printf '%s' \"$LOGIN_TEST\""]);
+    let out = s.enso(&["exec", "/bin/sh", "-c", "printf '%s' \"$LOGIN_TEST\""]);
     assert!(out.status.success(), "{out:?}");
     String::from_utf8(out.stdout).unwrap()
 }
@@ -129,7 +129,7 @@ fn local_autostart_uses_login_exports_and_keeps_caller_tools_after_the_login_pat
     ]);
     let out = s.cmd().current_dir(&caller).arg("ls").output().unwrap();
     assert!(out.status.success(), "{out:?}");
-    let out = s.hc(&[
+    let out = s.enso(&[
         "exec",
         "printf '%s|%s|%s\n' \"$LOGIN_TEST\" \"${FOO_LEAK-unset}\" \"$PROFILE_CWD\"; onlycaller; collision",
     ]);
@@ -158,10 +158,10 @@ fn failing_login_profile_falls_back_and_logs_the_shell_and_reason() {
         ("PATH".into(), format!("{}:/usr/bin:/bin", s.root.display())),
     ]);
     assert_eq!(value(&s), "");
-    let out = s.hc(&["exec", "onlycaller"]);
+    let out = s.enso(&["exec", "onlycaller"]);
     assert!(out.status.success(), "{out:?}");
     assert_eq!(out.stdout, b"caller");
-    let log = std::fs::read_to_string(s.root.join("state/herdr-core/test/core.log")).unwrap();
+    let log = std::fs::read_to_string(s.root.join("state/enso-server/test/core.log")).unwrap();
     assert!(log.contains("/bin/bash") && log.contains("17"), "{log}");
     assert!(!log.contains("private-profile-output"), "{log}");
 }
@@ -170,9 +170,9 @@ fn failing_login_profile_falls_back_and_logs_the_shell_and_reason() {
 fn a_stale_login_capture_marker_does_not_block_a_new_start() {
     let mut s = ssh_session("export LOGIN_TEST=loaded\n");
     s.env.retain(|(key, _)| key != "SSH_CONNECTION");
-    s.env.push(("HC_LOGIN_CAPTURE".into(), "stale".into()));
+    s.env.push(("ENSO_LOGIN_CAPTURE".into(), "stale".into()));
     s.json(&["server", "start"]);
-    let out = s.hc(&["exec", "printf '%s' \"${HC_LOGIN_CAPTURE-unset}\""]);
+    let out = s.enso(&["exec", "printf '%s' \"${ENSO_LOGIN_CAPTURE-unset}\""]);
     assert_eq!(out.stdout, b"unset");
     s.json(&["server", "stop"]);
     assert_eq!(value(&s), "loaded");
@@ -192,8 +192,8 @@ fn systemd_autostart_overlays_login_exports_on_the_user_manager_environment() {
     }
 
     let exports = ManagerExports([
-        format!("HC_MANAGER_ONLY_{}", std::process::id()),
-        format!("HC_MANAGER_COLLISION_{}", std::process::id()),
+        format!("ENSO_MANAGER_ONLY_{}", std::process::id()),
+        format!("ENSO_MANAGER_COLLISION_{}", std::process::id()),
     ]);
     let [only, collision] = &exports.0;
     let status = Command::new("systemctl")
@@ -207,19 +207,19 @@ fn systemd_autostart_overlays_login_exports_on_the_user_manager_environment() {
     s.env.retain(|(key, _)| key != "SSH_CONNECTION");
     s.env.extend([
         ("XDG_RUNTIME_DIR".into(), format!("/run/user/{}", unsafe { libc::getuid() })),
-        ("HC_SOCKET".into(), s.root.join("core.sock").display().to_string()),
-        ("HC_TEST_CALLER_ONLY".into(), "caller".into()),
+        ("ENSO_SOCKET".into(), s.root.join("core.sock").display().to_string()),
+        ("ENSO_TEST_CALLER_ONLY".into(), "caller".into()),
     ]);
     s.json(&["ls"]);
     let pid = s.json(&["server", "status"])["pid"].as_i64().unwrap();
     let cgroup = std::fs::read_to_string(format!("/proc/{pid}/cgroup")).unwrap();
-    assert!(cgroup.contains("/hc-serve-"), "{cgroup}");
-    let out = s.hc(&["exec", "env"]);
+    assert!(cgroup.contains("/enso-serve-"), "{cgroup}");
+    let out = s.enso(&["exec", "env"]);
     assert!(out.status.success(), "{out:?}");
     let env = String::from_utf8(out.stdout).unwrap();
     assert!(env.lines().any(|line| line == format!("{only}=manager")), "{env}");
     assert!(env.lines().any(|line| line == format!("{collision}=login")), "{env}");
-    assert!(!env.contains("HC_TEST_CALLER_ONLY="), "{env}");
+    assert!(!env.contains("ENSO_TEST_CALLER_ONLY="), "{env}");
 }
 
 #[test]
@@ -229,6 +229,6 @@ fn a_login_profile_cannot_block_machine_start_forever() {
     let start = std::time::Instant::now();
     assert_eq!(value(&s), "");
     assert!(start.elapsed() < std::time::Duration::from_secs(10));
-    let log = std::fs::read_to_string(s.root.join("state/herdr-core/test/core.log")).unwrap();
+    let log = std::fs::read_to_string(s.root.join("state/enso-server/test/core.log")).unwrap();
     assert!(log.contains("/bin/bash") && log.contains("exceeded 5 s"), "{log}");
 }

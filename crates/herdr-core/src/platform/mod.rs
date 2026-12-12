@@ -70,36 +70,36 @@ const SESSION_PATHS: &[&str] = &[
     "XDG_CONFIG_HOME",
     "XDG_DATA_HOME",
     "XDG_RUNTIME_DIR",
-    "HC_SESSION",
-    "HC_SOCKET",
+    "ENSO_SESSION",
+    "ENSO_SOCKET",
 ];
 
-pub(crate) const LOGIN_CAPTURE: &str = "HC_LOGIN_CAPTURE";
+pub(crate) const LOGIN_CAPTURE: &str = "ENSO_LOGIN_CAPTURE";
 
 const CORE_INPUTS: &[&str] = &[
-    "HC_SESSION",
-    "HC_SOCKET",
-    "HC_INSTALL_DIR",
+    "ENSO_SESSION",
+    "ENSO_SOCKET",
+    "ENSO_INSTALL_DIR",
     "HERDR_RELEASES_URL",
     "XDG_CONFIG_HOME",
     "XDG_DATA_HOME",
     "XDG_STATE_HOME",
     "XDG_RUNTIME_DIR",
-    "HC_DRAFT_MS",
-    "HC_FOREGROUND_MS",
-    "HC_HEARTBEAT_MS",
-    "HC_HOLDER_GRACE_MS",
-    "HC_IMAGE_ANSWER_MS",
-    "HC_QUIET_MS",
-    "HC_READY_MS",
-    "HC_RECONNECT_MS",
-    "HC_RETAIN_MS",
-    "HC_SETTLE_MS",
-    "HC_SPAWN_MS",
-    "HC_SSH",
-    "HC_STARTED_MS",
-    "HC_STITCH_MS",
-    "HC_TRANSPORT",
+    "ENSO_DRAFT_MS",
+    "ENSO_FOREGROUND_MS",
+    "ENSO_HEARTBEAT_MS",
+    "ENSO_HOLDER_GRACE_MS",
+    "ENSO_IMAGE_ANSWER_MS",
+    "ENSO_QUIET_MS",
+    "ENSO_READY_MS",
+    "ENSO_RECONNECT_MS",
+    "ENSO_RETAIN_MS",
+    "ENSO_SETTLE_MS",
+    "ENSO_SPAWN_MS",
+    "ENSO_SSH",
+    "ENSO_STARTED_MS",
+    "ENSO_STITCH_MS",
+    "ENSO_TRANSPORT",
     "HTTP_PROXY",
     "http_proxy",
     "HTTPS_PROXY",
@@ -349,14 +349,14 @@ pub fn update_source(path: &std::path::Path) -> std::path::PathBuf {
 
 pub fn bundle_update_hint() -> Option<&'static str> {
     cfg!(target_os = "macos")
-        .then_some("use hc update, or --from 'Herdr Core.app' (its Contents/MacOS/herdr-core also works)")
+        .then_some("use enso update, or --from 'Enso Server.app' (its Contents/MacOS/enso-server also works)")
 }
 
 #[cfg_attr(not(target_os = "macos"), allow(unused_variables))]
 pub fn privacy_upgrade_notice(previous_exe: &std::path::Path) -> &'static str {
     #[cfg(target_os = "macos")]
     if !macos_bundle::source_is_bundle(previous_exe) {
-        return "; recreate terminals started before the Herdr Core.app upgrade if macOS privacy access is broken (they were not stopped)";
+        return "; recreate terminals started before the Enso Server.app upgrade if macOS privacy access is broken (they were not stopped)";
     }
     ""
 }
@@ -477,9 +477,9 @@ pub(crate) fn restored_environment(
         [
             crate::sweep::VAR,
             crate::sweep::RUNTIME,
-            "HC_LAUNCHD_DIRECT",
-            "HC_LAUNCHD_DETACH",
-            "_HC_RESPONSIBLE_PID",
+            "ENSO_LAUNCHD_DIRECT",
+            "ENSO_LAUNCHD_DETACH",
+            "_ENSO_RESPONSIBLE_PID",
             LOGIN_CAPTURE,
             crate::resume::TOKEN,
         ]

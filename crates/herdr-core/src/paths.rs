@@ -5,7 +5,7 @@ use crate::rpc::RpcError;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
-/// Where one core keeps its socket and state. `HC_SESSION` names an isolated core.
+/// Where one core keeps its socket and state. `ENSO_SESSION` names an isolated core.
 pub struct Paths {
     pub socket: PathBuf,
     pub holder_socket: PathBuf,
@@ -18,19 +18,19 @@ fn xdg(var: &str, fallback: PathBuf) -> PathBuf {
 }
 
 pub(crate) fn config_path(config_home: PathBuf) -> PathBuf {
-    xdg("XDG_CONFIG_HOME", config_home).join("herdr-core").join("config.toml")
+    xdg("XDG_CONFIG_HOME", config_home).join("enso-server").join("config.toml")
 }
 
 impl Paths {
     pub fn from_env() -> Result<Paths, RpcError> {
-        let session = session(std::env::var("HC_SESSION").ok())?;
+        let session = session(std::env::var("ENSO_SESSION").ok())?;
         let (state_home, config_home) = crate::platform::data_dirs();
-        let state = xdg("XDG_STATE_HOME", state_home).join("herdr-core").join(&session);
+        let state = xdg("XDG_STATE_HOME", state_home).join("enso-server").join(&session);
         let config = config_path(config_home);
         // Where sockets go (Windows: the named pipe namespace), and their name prefix.
         let (run, prefix) = crate::platform::endpoints(&state);
-        // HC_SOCKET, else `socket` in config, else the runtime dir. The holder sits beside it.
-        let chosen = std::env::var_os("HC_SOCKET")
+        // ENSO_SOCKET, else `socket` in config, else the runtime dir. The holder sits beside it.
+        let chosen = std::env::var_os("ENSO_SOCKET")
             .filter(|v| !v.is_empty())
             .map(PathBuf::from)
             .or_else(|| crate::config::load(&config).ok()?.socket.map(PathBuf::from));
@@ -47,7 +47,7 @@ impl Paths {
                 format!(
                     "the socket path for session {session:?} is too long here ({longest} bytes; this system allows {max})"
                 ),
-                "use a shorter HC_SESSION (or socket in the config)",
+                "use a shorter ENSO_SESSION (or socket in the config)",
             ));
         }
         crate::platform::check_socket(&socket)?;
@@ -105,7 +105,7 @@ fn write_with(
 pub const HOLDER_ID: usize = 8;
 
 pub(crate) fn session_name() -> Result<String, RpcError> {
-    session(std::env::var("HC_SESSION").ok())
+    session(std::env::var("ENSO_SESSION").ok())
 }
 
 /// The session name goes into folder and pipe names. Spaces around it are
@@ -116,7 +116,7 @@ fn session(raw: Option<String>) -> Result<String, RpcError> {
     if name == "." || name == ".." || name.chars().any(|c| c.is_control() || r#"/\:*?"<>|"#.contains(c)) {
         return Err(RpcError::new(
             "usage",
-            format!("HC_SESSION {name:?} can't be a folder name"),
+            format!("ENSO_SESSION {name:?} can't be a folder name"),
             "use letters, digits, - _ .",
         ));
     }
@@ -127,7 +127,7 @@ fn session(raw: Option<String>) -> Result<String, RpcError> {
 mod tests {
     #[test]
     fn only_a_missing_state_file_starts_fresh() {
-        let dir = std::env::temp_dir().join(format!("hc-state-test-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("enso-state-test-{}", std::process::id()));
         std::fs::create_dir_all(dir.join("unreadable.json")).unwrap();
         assert_eq!(super::read_state::<Vec<u32>>(&dir.join("missing.json")).unwrap(), Vec::<u32>::new());
         let err = super::read_state::<Vec<u32>>(&dir.join("unreadable.json")).unwrap_err();

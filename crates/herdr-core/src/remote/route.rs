@@ -320,20 +320,20 @@ pub(super) async fn line(core: &Core, m: &Machine) -> Result<Arc<Line>, RpcError
             "unavailable",
             format!("{} needs a login typed by a person", m.name),
             if cfg!(windows) {
-                format!("set up its SSH keys, then: hc machine login {}", m.name)
+                format!("set up its SSH keys, then: enso machine login {}", m.name)
             } else {
-                format!("in a terminal: hc machine login {}", m.name)
+                format!("in a terminal: enso machine login {}", m.name)
             },
         )),
         Some(LineState::NeedsUpdate { .. }) => Err(RpcError::new(
             "needs_update",
-            format!("{}'s hc speaks another protocol generation", m.name),
+            format!("{}'s enso speaks another protocol generation", m.name),
             crate::machines::update_hint(&m.name, m.is_network()),
         )),
         Some(LineState::Unreachable { why, .. }) => Err(RpcError::new(
             "unavailable",
             format!("{} is unreachable: {why}", m.name),
-            "hc machine ls shows when it comes back",
+            "enso machine ls shows when it comes back",
         )),
         _ => Err(RpcError::new("unavailable", format!("still connecting to {}", m.name), "try again in a moment")),
     }
@@ -377,7 +377,7 @@ async fn forward_waiting(core: &Core, m: &Machine, method: &str, mut params: Val
     let deadline = tokio::time::Instant::now() + deadline_for(core, method, &params);
     let mark = (method == "terminal.run").then(crate::platform::random_hex);
     if let Some(mark) = &mark {
-        params["labels"]["hc.run"] = mark.clone().into();
+        params["labels"]["enso.run"] = mark.clone().into();
     }
     let first = match forward_once(core, m, method, params.clone()).await {
         Err(e) if line_lost(&e) && method != "terminal.send" => e,
@@ -401,7 +401,8 @@ async fn forward_waiting(core: &Core, m: &Machine, method: &str, mut params: Val
         if target.is_none()
             && let Some(mark) = &mark
         {
-            let found = forward_once(core, m, "terminal.list", json!({"all": true, "labels": {"hc.run": mark}})).await;
+            let found =
+                forward_once(core, m, "terminal.list", json!({"all": true, "labels": {"enso.run": mark}})).await;
             target = found.ok().and_then(|r| r["terminals"][0]["address"].as_str().map(String::from));
             if target.is_none() {
                 return Err(first); // it never started there

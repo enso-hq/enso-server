@@ -181,7 +181,7 @@ pub fn connect(path: &Path) -> io::Result<Stream> {
     for _ in 0..50 {
         let h = unsafe {
             // Identification only: whoever serves this name can't act as us
-            // (a fake core can't borrow an elevated hc's rights).
+            // (a fake core can't borrow an elevated enso's rights).
             let flags = FILE_FLAG_OVERLAPPED | SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION;
             CreateFileW(name.as_ptr(), GENERIC_READ | GENERIC_WRITE, 0, null(), OPEN_EXISTING, flags, null_mut())
         };
@@ -256,7 +256,7 @@ fn security_attributes_from_sddl(
 /// Who may open our pipes: this account and SYSTEM (the default also lets
 /// everyone read, and names Administrators as owner when elevated). The
 /// integrity label keeps lower processes out: an unelevated program can't
-/// drive an elevated hc.
+/// drive an elevated enso.
 fn pipe_security() -> io::Result<*const SECURITY_ATTRIBUTES> {
     static MADE: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
     security_attributes_from_sddl(&MADE, || {
@@ -332,7 +332,7 @@ pub fn check_socket(socket: &Path) -> Result<(), crate::rpc::RpcError> {
     Err(crate::rpc::RpcError::new(
         "usage",
         format!("the pipe name {} has a folder in it, so core could not find its holders", socket.display()),
-        r"use a pipe name with no other \ after \\.\pipe\ (HC_SOCKET or socket in the config)",
+        r"use a pipe name with no other \ after \\.\pipe\ (ENSO_SOCKET or socket in the config)",
     ))
 }
 
@@ -374,13 +374,13 @@ pub fn connect_error(error: &io::Error, existing_only: bool) -> Option<crate::rp
         Some(crate::rpc::RpcError::new(
             "unavailable",
             format!("the Windows core exists but this process cannot access its pipe: {error}"),
-            "if it was started elevated or over SSH, stop it with 'hc server stop' in an elevated terminal on that Windows machine, then open Herdr or run 'hc server start' in a normal desktop terminal",
+            "if it was started elevated or over SSH, stop it with 'enso server stop' in an elevated terminal on that Windows machine, then open Herdr or run 'enso server start' in a normal desktop terminal",
         ))
     } else if existing_only {
         Some(crate::rpc::RpcError::new(
             "unavailable",
             format!("the Windows core is not reachable: {error}"),
-            "open Herdr on that Windows machine, or run 'hc server start' there",
+            "open Herdr on that Windows machine, or run 'enso server start' there",
         ))
     } else {
         None
@@ -477,7 +477,7 @@ pub const MAX_SOCKET_PATH: usize = 256;
 pub fn endpoints(_state: &Path) -> (PathBuf, String) {
     let user: String =
         std::env::var("USERNAME").unwrap_or_default().chars().filter(|c| c.is_ascii_alphanumeric()).collect();
-    (PathBuf::from(r"\\.\pipe\"), format!("herdr-core-{user}-"))
+    (PathBuf::from(r"\\.\pipe\"), format!("enso-server-{user}-"))
 }
 
 pub(crate) fn open_secret_temp(path: &Path) -> io::Result<File> {
@@ -597,8 +597,8 @@ pub fn make_executable(_: &Path) -> io::Result<()> {
     Ok(())
 }
 
-/// The files of a release, as they sit beside herdr-core.exe.
-const RELEASE: [&str; 3] = ["herdr-core.exe", r"conpty\conpty.dll", r"conpty\x64\OpenConsole.exe"];
+/// The files of a release, as they sit beside enso-server.exe.
+const RELEASE: [&str; 3] = ["enso-server.exe", r"conpty\conpty.dll", r"conpty\x64\OpenConsole.exe"];
 
 /// The executable path of a running process, when the OS can report it.
 pub fn process_exe(pid: u32) -> Option<PathBuf> {
@@ -626,15 +626,15 @@ pub fn process_exe(pid: u32) -> Option<PathBuf> {
 /// Default user-level install locations (never PATH).
 pub fn default_install_candidates() -> Vec<PathBuf> {
     let Some(local) = std::env::var_os("LOCALAPPDATA") else { return Vec::new() };
-    let dir = PathBuf::from(local).join(r"Programs\herdr-core");
-    vec![dir.join("herdr-core.exe"), dir.join("hc.exe")]
+    let dir = PathBuf::from(local).join(r"Programs\enso-server");
+    vec![dir.join("enso-server.exe"), dir.join("enso.exe")]
 }
 
-/// Puts the release whose herdr-core.exe is `from` where `dest`'s folder
+/// Puts the release whose enso-server.exe is `from` where `dest`'s folder
 /// is. Windows won't overwrite a running file but will rename one: every
 /// file is staged and checked first, then each old one is moved aside and
 /// the new one moved in; any failure moves everything back. Moved-aside
-/// files go on the next update. `hc.exe`, if it is a link to herdr-core.exe,
+/// files go on the next update. `enso.exe`, if it is a link to enso-server.exe,
 /// is linked to the new one.
 pub fn swap_in(from: &Path, dest: &Path, works: impl Fn(&Path) -> bool) -> io::Result<()> {
     let dir = dest.parent().ok_or_else(|| io::Error::other("no folder"))?;
@@ -662,7 +662,7 @@ pub fn swap_in(from: &Path, dest: &Path, works: impl Fn(&Path) -> bool) -> io::R
                     && hex.bytes().all(|b| b.is_ascii_hexdigit())
             })
         };
-        let ours = ["herdr-core.exe", "conpty.dll", "openconsole.exe", "hc.exe"]
+        let ours = ["enso-server.exe", "conpty.dll", "openconsole.exe", "enso.exe"]
             .iter()
             .flat_map(|f| ["old", "new", "failed"].map(|w| format!("{f}.{w}-")))
             .any(|prefix| name.strip_prefix(&prefix).is_some_and(tagged));
@@ -673,9 +673,9 @@ pub fn swap_in(from: &Path, dest: &Path, works: impl Fn(&Path) -> bool) -> io::R
     let tag = format!("{}-{}", std::process::id(), crate::platform::random_hex());
     let aside = |p: &Path, what: &str| PathBuf::from(format!("{}.{what}-{tag}", p.display()));
     let exe = dir.join(RELEASE[0]);
-    let hc = dir.join("hc.exe");
+    let enso = dir.join("enso.exe");
     let linked = |a: &Path, b: &Path| matches!((std::fs::metadata(a), std::fs::metadata(b)), (Ok(a), Ok(b)) if file_identity(&a) == file_identity(&b));
-    let hc_ours = linked(&hc, &exe);
+    let hc_ours = linked(&enso, &exe);
 
     // (staged, final) pairs, all staged before anything moves.
     let mut staged: Vec<(PathBuf, PathBuf)> = Vec::new();
@@ -698,8 +698,8 @@ pub fn swap_in(from: &Path, dest: &Path, works: impl Fn(&Path) -> bool) -> io::R
             return Err(io::Error::from(io::ErrorKind::InvalidData));
         }
         if hc_ours {
-            std::fs::hard_link(&staged[0].0, aside(&hc, "new"))?;
-            staged.push((aside(&hc, "new"), hc.clone()));
+            std::fs::hard_link(&staged[0].0, aside(&enso, "new"))?;
+            staged.push((aside(&enso, "new"), enso.clone()));
         }
         Ok(())
     })();
@@ -839,7 +839,7 @@ pub fn spawn_detached(cmd: Command, log: File, clean: bool) -> io::Result<()> {
             if std::env::var_os("SSH_CONNECTION").is_some() && job_kills_on_close() {
                 DeleteProcThreadAttributeList(list);
                 return Err(io::Error::other(
-                    "this ssh session ends everything it started when you log out, and won't let hc leave: start hc once outside ssh (hc server start in a local terminal), then ssh in",
+                    "this ssh session ends everything it started when you log out, and won't let enso leave: start enso once outside ssh (enso server start in a local terminal), then ssh in",
                 ));
             }
             started = start(flags);
@@ -975,7 +975,7 @@ mod holder_discovery_tests {
 
     #[test]
     fn a_pipe_name_with_a_folder_is_refused() {
-        for good in [r"\\.\pipe\herdr-core-me-default.sock", r"C:\Users\me\run\core.sock"] {
+        for good in [r"\\.\pipe\enso-server-me-default.sock", r"C:\Users\me\run\core.sock"] {
             assert!(check_socket(Path::new(good)).is_ok(), "{good}");
         }
         for bad in [r"\\.\pipe\team\core.sock", r"\\.\PIPE\a\b", "//./pipe/a/b", r"\\?\pipe\a\b"] {

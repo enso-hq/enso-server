@@ -4,7 +4,7 @@ mod common;
 
 use common::framed::{Framed, Viewer};
 use common::*;
-use herdr_core::wire;
+use enso_server::wire;
 use serde_json::json;
 use std::time::Duration;
 

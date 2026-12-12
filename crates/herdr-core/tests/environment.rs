@@ -55,10 +55,10 @@ fn fresh_restart_replaces_the_base_without_losing_live_programs() {
     s.env.retain(|(key, _)| key != "NO_COLOR" && key != "FOO");
     let probe = "printf '%s|%s' \"${NO_COLOR-unset}\" \"${FOO-unset}\"";
     s.json(&["server", "restart"]);
-    assert_eq!(String::from_utf8_lossy(&s.hc(&["exec", probe]).stdout), "1|dirty");
+    assert_eq!(String::from_utf8_lossy(&s.enso(&["exec", probe]).stdout), "1|dirty");
     s.json(&["server", "restart", "--fresh"]);
     assert_ne!(s.json(&["server", "status"])["pid"], core_pid);
-    assert_eq!(String::from_utf8_lossy(&s.hc(&["exec", probe]).stdout), "unset|unset");
+    assert_eq!(String::from_utf8_lossy(&s.enso(&["exec", probe]).stdout), "unset|unset");
     assert_eq!(get(&s, &t)["pid"], pid);
 }
 
@@ -69,7 +69,7 @@ fn fresh_restart_without_a_running_core_uses_the_caller_environment() {
     saved_restart(&s);
     s.env.retain(|(key, _)| key != "FOO");
     s.json(&["server", "restart", "--fresh"]);
-    let out = s.hc(&["exec", "printf '%s' \"${FOO-unset}\""]);
+    let out = s.enso(&["exec", "printf '%s' \"${FOO-unset}\""]);
     assert!(out.status.success());
     assert_eq!(String::from_utf8_lossy(&out.stdout), "unset");
 }
@@ -77,8 +77,8 @@ fn fresh_restart_without_a_running_core_uses_the_caller_environment() {
 #[test]
 fn a_holder_winning_the_restart_race_restores_the_callers_environment() {
     let mut s = Session::new();
-    s.env.push(("HC_RESTART_VALUE".into(), "old-holder".into()));
-    s.env.push(("HC_HOLDER_GRACE_MS".into(), "100".into()));
+    s.env.push(("ENSO_RESTART_VALUE".into(), "old-holder".into()));
+    s.env.push(("ENSO_HOLDER_GRACE_MS".into(), "100".into()));
     let t = run(&s, &["sleep", "100"]);
     let pid = get(&s, &t)["pid"].clone();
     let core_pid = s.json(&["server", "status"])["pid"].clone();
@@ -87,18 +87,18 @@ fn a_holder_winning_the_restart_race_restores_the_callers_environment() {
         .get_envs()
         .filter_map(|(key, value)| Some((key.to_str()?.to_owned(), value?.to_str()?.to_owned())))
         .collect();
-    environment.remove("HC_RESTART_VALUE");
-    environment.insert("HC_CALLER_ONLY".to_owned(), "fresh".to_owned());
+    environment.remove("ENSO_RESTART_VALUE");
+    environment.insert("ENSO_CALLER_ONLY".to_owned(), "fresh".to_owned());
     let reply = s.connect().call(1, "server.restart", serde_json::json!({"environment": environment}));
     assert!(reply.get("error").is_none(), "{reply}");
     // Connect only: the holder must launch the successor, never this test.
     wait_until("holder starts the replacement core", || {
-        let Ok(stream) = herdr_core::platform::connect(&s.socket()) else { return false };
-        herdr_core::client::call(&stream, "server.status", serde_json::json!({}))
+        let Ok(stream) = enso_server::platform::connect(&s.socket()) else { return false };
+        enso_server::client::call(&stream, "server.status", serde_json::json!({}))
             .is_ok_and(|status| status["pid"] != core_pid)
     });
     assert_eq!(get(&s, &t)["pid"], pid);
-    let out = s.hc(&["exec", "printf '%s|%s' \"$HC_RESTART_VALUE\" \"$HC_CALLER_ONLY\""]);
+    let out = s.enso(&["exec", "printf '%s|%s' \"$ENSO_RESTART_VALUE\" \"$ENSO_CALLER_ONLY\""]);
     assert!(out.status.success());
     assert_eq!(String::from_utf8_lossy(&out.stdout), "|fresh");
 }
@@ -116,7 +116,7 @@ fn the_install_restart_starts_a_missing_core_without_the_callers_environment() {
     s.env.push(("FOO_LEAK".into(), "1".into()));
     script_restart(&s);
     let probe = "printf '%s|%s' \"${FOO_LEAK-unset}\" \"$HOME\"";
-    let out = s.hc(&["exec", probe]);
+    let out = s.enso(&["exec", probe]);
     assert!(out.status.success(), "{out:?}");
     assert_eq!(String::from_utf8_lossy(&out.stdout), format!("unset|{}", s.root.display()));
 }
@@ -130,7 +130,7 @@ fn the_install_restart_keeps_a_running_cores_environment() {
     s.env.push(("FOO_LEAK".into(), "1".into()));
     script_restart(&s);
     assert_ne!(s.json(&["server", "status"])["pid"], core_pid);
-    let out = s.hc(&["exec", "printf '%s|%s' \"${FOO_KEPT-unset}\" \"${FOO_LEAK-unset}\""]);
+    let out = s.enso(&["exec", "printf '%s|%s' \"${FOO_KEPT-unset}\" \"${FOO_LEAK-unset}\""]);
     assert_eq!(String::from_utf8_lossy(&out.stdout), "1|unset");
 }
 
@@ -152,7 +152,7 @@ fn fresh_restart_refuses_a_core_without_environment_handoff_support() {
         line.clear();
         assert_eq!(reader.read_line(&mut line).unwrap(), 0, "the older core must keep running");
     });
-    let out = s.hc(&["server", "restart", "--fresh"]);
+    let out = s.enso(&["server", "restart", "--fresh"]);
     assert!(!out.status.success());
     assert!(String::from_utf8_lossy(&out.stderr).contains("--fresh needs a newer running core"));
     server.join().unwrap();
@@ -162,11 +162,11 @@ fn fresh_restart_refuses_a_core_without_environment_handoff_support() {
 #[test]
 fn fresh_restart_refuses_an_in_progress_handoff_without_a_socket() {
     let s = Session::new();
-    let state = s.root.join("state/herdr-core/test");
+    let state = s.root.join("state/enso-server/test");
     std::fs::create_dir_all(&state).unwrap();
     let lock = std::fs::File::create(state.join("core.lock")).unwrap();
-    assert!(herdr_core::platform::try_lock(&lock));
-    let out = s.hc(&["server", "restart", "--fresh"]);
+    assert!(enso_server::platform::try_lock(&lock));
+    let out = s.enso(&["server", "restart", "--fresh"]);
     drop(lock);
     assert!(!out.status.success(), "{out:?}");
     assert!(String::from_utf8_lossy(&out.stderr).contains("starting or restarting"), "{out:?}");
@@ -176,7 +176,7 @@ fn fresh_restart_refuses_an_in_progress_handoff_without_a_socket() {
 fn fresh_restart_warns_inside_a_herdr_terminal() {
     let s = Session::new();
     s.json(&["server", "start"]);
-    let out = s.cmd().env("HC_TERMINAL_ID", "t99").args(["server", "restart", "--fresh"]).output().unwrap();
+    let out = s.cmd().env("ENSO_TERMINAL_ID", "t99").args(["server", "restart", "--fresh"]).output().unwrap();
     assert!(out.status.success(), "{out:?}");
     assert!(String::from_utf8_lossy(&out.stderr).contains("from a terminal outside Herdr"), "{out:?}");
 }
@@ -201,7 +201,7 @@ fn a_replacement_environment_is_validated_before_restarting() {
 fn inherited_drive_entries_do_not_break_saving_or_restoring_environment() {
     for restore in [false, true] {
         let mut s = Session::new();
-        s.env.push(("HC_RESTART_VALUE".into(), "saved".into()));
+        s.env.push(("ENSO_RESTART_VALUE".into(), "saved".into()));
         if restore {
             saved_restart(&s);
         }
@@ -209,15 +209,15 @@ fn inherited_drive_entries_do_not_break_saving_or_restoring_environment() {
         wait_until("raw-environment core starts or exits", || core.try_wait().unwrap().is_some() || s.connect_ok());
         assert!(core.try_wait().unwrap().is_none(), "a raw inherited entry must not panic startup");
         if restore {
-            let out = s.hc(&["exec", "printf '%s' \"$HC_RESTART_VALUE\""]);
+            let out = s.enso(&["exec", "printf '%s' \"$ENSO_RESTART_VALUE\""]);
             assert_eq!(String::from_utf8_lossy(&out.stdout), "saved");
             s.json(&["server", "stop"]);
         } else {
             assert!(s.connect().call(1, "server.restart", serde_json::json!({})).get("error").is_none());
             wait_until("raw-environment core exits", || core.try_wait().unwrap().is_some());
-            s.env.retain(|(key, _)| key != "HC_RESTART_VALUE");
-            s.env.push(("HC_RESTART_VALUE".into(), "caller".into()));
-            let out = s.hc(&["exec", "printf '%s' \"$HC_RESTART_VALUE\""]);
+            s.env.retain(|(key, _)| key != "ENSO_RESTART_VALUE");
+            s.env.push(("ENSO_RESTART_VALUE".into(), "caller".into()));
+            let out = s.enso(&["exec", "printf '%s' \"$ENSO_RESTART_VALUE\""]);
             assert_eq!(String::from_utf8_lossy(&out.stdout), "saved");
         }
         assert!(core.wait().unwrap().success());
@@ -225,7 +225,7 @@ fn inherited_drive_entries_do_not_break_saving_or_restoring_environment() {
 }
 
 fn snapshot(s: &Session) -> std::path::PathBuf {
-    s.root.join("state/herdr-core/test/restart-env.json")
+    s.root.join("state/enso-server/test/restart-env.json")
 }
 
 fn saved_restart(s: &Session) -> Vec<u8> {
@@ -271,19 +271,19 @@ fn a_core_started_directly_restores_the_snapshot_before_adopting_holders() {
     use std::os::unix::ffi::OsStringExt;
     use std::process::Stdio;
     let mut s = Session::new();
-    s.env.push(("HC_RESTART_VALUE".into(), "saved-core".into()));
+    s.env.push(("ENSO_RESTART_VALUE".into(), "saved-core".into()));
     saved_restart(&s);
     let mut note: serde_json::Value = serde_json::from_slice(&std::fs::read(snapshot(&s)).unwrap()).unwrap();
     let vars = note["vars"].as_array_mut().unwrap();
     vars.push(
-        serde_json::to_value((std::ffi::OsString::from("HC_RAW"), std::ffi::OsString::from_vec(vec![b'a', 0xff])))
+        serde_json::to_value((std::ffi::OsString::from("ENSO_RAW"), std::ffi::OsString::from_vec(vec![b'a', 0xff])))
             .unwrap(),
     );
     std::fs::write(snapshot(&s), serde_json::to_vec(&note).unwrap()).unwrap();
     let mut core = s
         .cmd()
-        .env("HC_RESTART_VALUE", "old-holder")
-        .env("HC_HOLDER_ONLY", "stale")
+        .env("ENSO_RESTART_VALUE", "old-holder")
+        .env("ENSO_HOLDER_ONLY", "stale")
         .arg("serve")
         .stdin(Stdio::null())
         .stdout(Stdio::null())
@@ -291,13 +291,13 @@ fn a_core_started_directly_restores_the_snapshot_before_adopting_holders() {
         .spawn()
         .unwrap();
     wait_until("the directly started core", || s.connect_ok());
-    let out = s.hc(&["exec", "printf '%s|%s' \"$HC_RESTART_VALUE\" \"${HC_HOLDER_ONLY-unset}\""]);
+    let out = s.enso(&["exec", "printf '%s|%s' \"$ENSO_RESTART_VALUE\" \"${ENSO_HOLDER_ONLY-unset}\""]);
     let holder = run(&s, &["sleep", "100"]);
     assert_eq!(get(&s, &holder)["state"], "live");
     if cfg!(target_os = "linux") {
         let holder_pid = s.json(&["server", "status"])["holder"]["pid"].as_u64().unwrap();
         let env = std::fs::read(format!("/proc/{holder_pid}/environ")).unwrap();
-        assert!(env.split(|byte| *byte == 0).any(|pair| pair == b"HC_RAW=a\xff"));
+        assert!(env.split(|byte| *byte == 0).any(|pair| pair == b"ENSO_RAW=a\xff"));
     }
     s.json(&["server", "stop"]);
     assert!(core.wait().unwrap().success());
@@ -311,7 +311,7 @@ fn invalid_or_stale_snapshots_leave_the_fresh_environment_intact() {
     for bad in ["broken", "directory", "machine", "boot", "expired", "future", "metadata", "key", "value", "duplicate"]
     {
         let mut s = Session::new();
-        s.env.push(("HC_RESTART_VALUE".into(), "saved".into()));
+        s.env.push(("ENSO_RESTART_VALUE".into(), "saved".into()));
         let bytes = saved_restart(&s);
         let mut note: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
         match bad {
@@ -327,7 +327,7 @@ fn invalid_or_stale_snapshots_leave_the_fresh_environment_intact() {
                 let (key, value) = match bad {
                     "key" => (std::ffi::OsString::from("BAD=KEY"), std::ffi::OsString::from("bad")),
                     "value" => ("BAD_VALUE".into(), "bad\0value".into()),
-                    _ => ("HC_RESTART_VALUE".into(), "duplicate".into()),
+                    _ => ("ENSO_RESTART_VALUE".into(), "duplicate".into()),
                 };
                 vars.push(serde_json::to_value((key, value)).unwrap());
             }
@@ -343,10 +343,10 @@ fn invalid_or_stale_snapshots_leave_the_fresh_environment_intact() {
             )
             .unwrap();
         }
-        s.env.retain(|(key, _)| key != "HC_RESTART_VALUE");
-        s.env.push(("HC_RESTART_VALUE".into(), "fresh".into()));
+        s.env.retain(|(key, _)| key != "ENSO_RESTART_VALUE");
+        s.env.push(("ENSO_RESTART_VALUE".into(), "fresh".into()));
         s.json(&["server", "start"]);
-        let out = s.hc(&["exec", "printf '%s' \"$HC_RESTART_VALUE\""]);
+        let out = s.enso(&["exec", "printf '%s' \"$ENSO_RESTART_VALUE\""]);
         assert!(out.status.success(), "{bad}: {out:?}");
         assert_eq!(String::from_utf8_lossy(&out.stdout), "fresh", "{bad}");
         if bad == "directory" {
@@ -361,9 +361,9 @@ fn invalid_or_stale_snapshots_leave_the_fresh_environment_intact() {
 fn a_failed_or_competing_start_does_not_consume_a_valid_snapshot() {
     use std::process::Stdio;
     let mut s = Session::new();
-    s.env.push(("HC_RESTART_VALUE".into(), "saved".into()));
+    s.env.push(("ENSO_RESTART_VALUE".into(), "saved".into()));
     let bytes = saved_restart(&s);
-    let registry = s.root.join("state/herdr-core/test/terminals.json");
+    let registry = s.root.join("state/enso-server/test/terminals.json");
     std::fs::write(&registry, b"broken").unwrap();
     // Observe serve's failure, not a successful intermediate launchd detach.
     let failed = s.cmd().env("SSH_CONNECTION", "test-direct").arg("serve").output().unwrap();
@@ -420,17 +420,17 @@ fn an_unsavable_environment_never_blocks_restart_or_sigterm() {
 #[test]
 fn sigterm_leaves_no_environment_for_the_next_fresh_start() {
     let mut s = Session::new();
-    s.env.push(("HC_RESTART_VALUE".into(), "old".into()));
+    s.env.push(("ENSO_RESTART_VALUE".into(), "old".into()));
     let pid = s.json(&["server", "start"])["pid"].as_i64().unwrap();
     unsafe {
         libc::kill(pid as i32, libc::SIGTERM);
     }
     wait_until("SIGTERM exits", || !pid_alive(pid));
     assert!(!snapshot(&s).exists());
-    s.env.retain(|(key, _)| key != "HC_RESTART_VALUE");
-    s.env.push(("HC_RESTART_VALUE".into(), "fresh".into()));
+    s.env.retain(|(key, _)| key != "ENSO_RESTART_VALUE");
+    s.env.push(("ENSO_RESTART_VALUE".into(), "fresh".into()));
     s.json(&["server", "start"]);
-    let out = s.hc(&["exec", "printf '%s' \"$HC_RESTART_VALUE\""]);
+    let out = s.enso(&["exec", "printf '%s' \"$ENSO_RESTART_VALUE\""]);
     assert_eq!(String::from_utf8_lossy(&out.stdout), "fresh");
 }
 
@@ -440,7 +440,7 @@ fn sigterm_leaves_no_environment_for_the_next_fresh_start() {
 fn a_program_gets_no_display_whose_server_is_gone() {
     let mut s = Session::new();
     s.env.push(("DISPLAY".into(), ":99999".into()));
-    let out = s.hc(&["exec", "echo \"[${DISPLAY-unset}]\""]);
+    let out = s.enso(&["exec", "echo \"[${DISPLAY-unset}]\""]);
     assert_eq!(String::from_utf8_lossy(&out.stdout), "[unset]\n", "the dead display was handed out");
 }
 
@@ -449,6 +449,6 @@ fn a_program_gets_no_display_whose_server_is_gone() {
 fn a_display_on_another_machine_stays() {
     let mut s = Session::new();
     s.env.push(("DISPLAY".into(), "otherhost:0".into()));
-    let out = s.hc(&["exec", "echo \"[${DISPLAY-unset}]\""]);
+    let out = s.enso(&["exec", "echo \"[${DISPLAY-unset}]\""]);
     assert_eq!(String::from_utf8_lossy(&out.stdout), "[otherhost:0]\n");
 }

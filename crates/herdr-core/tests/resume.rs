@@ -49,7 +49,7 @@ case "$1" in
             touch "$RESUME_CLEARED"
         fi
         if [ "$1" = survive ]; then
-            exec env -u HC_SCOPE sh -c 'trap "" HUP; touch "$RESUME_TRIGGER"; while [ ! -f "$RESUME_CLEARED" ]; do sleep 0.03; done' </dev/null >/dev/null 2>&1
+            exec env -u ENSO_SCOPE sh -c 'trap "" HUP; touch "$RESUME_TRIGGER"; while [ ! -f "$RESUME_CLEARED" ]; do sleep 0.03; done' </dev/null >/dev/null 2>&1
         fi
         read -r line || :
         ;;
@@ -84,7 +84,7 @@ impl Fixture {
             ("RESUME_CLEARED", root.join("cleared")),
             ("ENV", root.join("sh-profile")),
             ("ZDOTDIR", root.clone()),
-            ("HC_FOREGROUND_MS", PathBuf::from("30")),
+            ("ENSO_FOREGROUND_MS", PathBuf::from("30")),
             ("OSC7577_TOKEN", PathBuf::from("inherited-token")),
         ] {
             session.env.push((key.into(), value.to_str().unwrap().into()));
@@ -126,11 +126,11 @@ impl Fixture {
 
     fn reg_record(&self, t: &str) -> Value {
         let registry: Value = serde_json::from_slice(&fs::read(self.state().join("terminals.json")).unwrap()).unwrap();
-        registry["terminals"][herdr_core::terminals::parse_id(t).unwrap().to_string()].clone()
+        registry["terminals"][enso_server::terminals::parse_id(t).unwrap().to_string()].clone()
     }
 
     fn state(&self) -> PathBuf {
-        self.session.root.join("state/herdr-core/test")
+        self.session.root.join("state/enso-server/test")
     }
 
     fn has_word(&self, t: &str) -> bool {
@@ -313,7 +313,7 @@ fn restart_preserves_the_program_and_stop_restores_a_first_process() {
     s.json(&["server", "restart"]);
     assert_eq!(get(s, &t)["pid"], pid);
     assert_eq!(f.reg_record(&t)["resume"]["token"], initial);
-    let exec = s.hc(&["exec", "--", "sh", "-c", "printf '%s' \"${OSC7577_TOKEN-unset}\""]);
+    let exec = s.enso(&["exec", "--", "sh", "-c", "printf '%s' \"${OSC7577_TOKEN-unset}\""]);
     assert!(exec.status.success());
     assert_eq!(exec.stdout, b"unset");
     s.json(&["server", "stop"]);

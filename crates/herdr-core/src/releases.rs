@@ -1,7 +1,7 @@
 //! Released builds on releases.herdr.dev: the list (`core/latest.json`, or
 //! `core/<version>/manifest.json` for one version) and its checked
 //! downloads. curl, sha256sum/shasum (Windows: its own crypto) and tar do
-//! the work: no HTTP or crypto code in hc for something run this rarely.
+//! the work: no HTTP or crypto code in enso for something run this rarely.
 
 use crate::rpc::RpcError;
 use serde::Deserialize;
@@ -81,22 +81,22 @@ fn sha256(file: &Path) -> Option<String> {
 }
 
 /// Downloads `m`'s build for `target` (`linux-x86_64`) into `scratch`,
-/// checks it against the list, unpacks it: the path of its herdr-core.
+/// checks it against the list, unpacks it: the path of its enso-server.
 /// Windows builds are a zip (the exe and its ConPTY); Windows' own tar
 /// unpacks it.
 pub fn download(m: &Manifest, target: &str, scratch: &Path, bundle: bool) -> Result<PathBuf, RpcError> {
     let tar = fetch(m, target, scratch)?;
-    let exe = if target.starts_with("windows") { "herdr-core.exe" } else { "herdr-core" };
+    let exe = if target.starts_with("windows") { "enso-server.exe" } else { "enso-server" };
     let ok =
         Command::new(tar_program()).arg("-xf").arg(&tar).arg("-C").arg(scratch).status().is_ok_and(|s| s.success());
     // Root executable remains in macOS archives for old updaters. New ones
     // carry the entire signed bundle through installation instead.
-    let bundled = scratch.join("Herdr Core.app/Contents/MacOS/herdr-core");
+    let bundled = scratch.join("Enso Server.app/Contents/MacOS/enso-server");
     let bin = if bundle && target.starts_with("macos-") && bundled.is_file() { bundled } else { scratch.join(exe) };
     if !ok || !bin.is_file() {
         return Err(RpcError::new(
             "refused",
-            format!("hc {}'s download for {target} holds no herdr-core", m.version),
+            format!("enso {}'s download for {target} holds no enso-server", m.version),
             "",
         ));
     }
@@ -109,15 +109,15 @@ pub fn download(m: &Manifest, target: &str, scratch: &Path, bundle: bool) -> Res
 /// the list: its path, still packed.
 pub fn fetch(m: &Manifest, target: &str, scratch: &Path) -> Result<PathBuf, RpcError> {
     let t = m.targets.get(target).ok_or_else(|| {
-        RpcError::new("refused", format!("hc {} has no build for {target}", m.version), "install hc there yourself")
+        RpcError::new("refused", format!("enso {} has no build for {target}", m.version), "install enso there yourself")
     })?;
     let archive = if target.starts_with("windows") { "zip" } else { "tar.gz" };
-    let file = scratch.join(format!("herdr-core-{target}.{archive}"));
+    let file = scratch.join(format!("enso-server-{target}.{archive}"));
     curl(&t.url, &file)?;
     if sha256(&file).as_deref() != Some(t.sha256.as_str()) {
         return Err(RpcError::new(
             "refused",
-            format!("the download of hc {} for {target} is damaged (checksum mismatch)", m.version),
+            format!("the download of enso {} for {target} is damaged (checksum mismatch)", m.version),
             "try again",
         ));
     }
@@ -129,8 +129,11 @@ pub struct Scratch(pub PathBuf);
 
 impl Scratch {
     pub fn new() -> Result<Scratch, RpcError> {
-        let dir =
-            std::env::temp_dir().join(format!("hc-download-{}-{}", std::process::id(), crate::platform::random_hex()));
+        let dir = std::env::temp_dir().join(format!(
+            "enso-download-{}-{}",
+            std::process::id(),
+            crate::platform::random_hex()
+        ));
         std::fs::create_dir_all(&dir).map_err(|e| RpcError::internal(e.to_string()))?;
         Ok(Scratch(dir))
     }

@@ -1,4 +1,4 @@
-//! `hc login`, `hc invite`, `hc join`, and `hc network …`.
+//! `enso login`, `enso invite`, `enso join`, and `enso network …`.
 
 use super::*;
 use crate::api::{
@@ -241,7 +241,7 @@ pub(super) fn format_invite_created(r: &Value, tty_size: Option<(u16, u16)>) -> 
     let role = if r["admin"] == true { "admin" } else { "member" };
     let exp = r["expires_at"].as_u64().map(format_remaining).unwrap_or_else(|| "10m".into());
     let mut out =
-        format!("Run 'hc join' on the other device and paste this {role} invite (expires in {exp}):\n  {token}");
+        format!("Run 'enso join' on the other device and paste this {role} invite (expires in {exp}):\n  {token}");
     if let Some(warn) = r["os_warning"].as_str().filter(|s| !s.is_empty()) {
         out.push_str(&format!("\n\n{warn}"));
     }
@@ -485,7 +485,7 @@ pub(super) fn format_network_status(r: &Value) -> String {
             let member = entry["member"].as_str().unwrap_or("?");
             let machine = entry["machine"].as_str().unwrap_or("?");
             lines.push(format!(
-                "Network member {member} is hidden by SSH machine {machine}; run `hc machine rm --ssh {machine}` to switch"
+                "Network member {member} is hidden by SSH machine {machine}; run `enso machine rm --ssh {machine}` to switch"
             ));
         }
     }

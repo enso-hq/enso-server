@@ -37,7 +37,7 @@ pub fn check_via(_target: &str) -> io::Result<()> {
 }
 
 pub fn via_add_hint(target: &str) -> String {
-    format!("hc machine add --via '{}' --name <name>", target.replace('\'', r"'\''"))
+    format!("enso machine add --via '{}' --name <name>", target.replace('\'', r"'\''"))
 }
 
 pub fn via_command(target: &str, line: &str) -> io::Result<Command> {
@@ -131,7 +131,7 @@ pub fn endpoints(state: &Path) -> (PathBuf, String) {
         .map(PathBuf::from)
         // Logins without XDG_RUNTIME_DIR (some ssh setups) must still find the core.
         .or_else(|| Some(PathBuf::from(format!("/run/user/{}", unsafe { libc::getuid() }))).filter(|p| p.is_dir()));
-    (run.map_or_else(|| state.to_path_buf(), |run| run.join("herdr-core")), String::new())
+    (run.map_or_else(|| state.to_path_buf(), |run| run.join("enso-server")), String::new())
 }
 
 pub(crate) fn open_secret_temp(path: &Path) -> io::Result<File> {
@@ -318,7 +318,7 @@ pub fn spawn_detached(mut cmd: Command, log: std::fs::File, clean: bool) -> io::
     Ok(())
 }
 
-/// Puts the hc at `from` where `dest` is: a copy beside it that `works`,
+/// Puts the enso at `from` where `dest` is: a copy beside it that `works`,
 /// then renamed over it (InvalidData: the copy doesn't run).
 pub fn swap_in(from: &Path, dest: &Path, works: impl Fn(&Path) -> bool) -> io::Result<()> {
     #[cfg(target_os = "macos")]
@@ -333,7 +333,7 @@ pub fn swap_in(from: &Path, dest: &Path, works: impl Fn(&Path) -> bool) -> io::R
             ));
         }
     }
-    let tmp = dest.with_file_name(format!(".herdr-core.new.{}", std::process::id()));
+    let tmp = dest.with_file_name(format!(".enso-server.new.{}", std::process::id()));
     let staged = std::fs::copy(from, &tmp).and_then(|_| make_executable(&tmp));
     if staged.is_err() || !works(&tmp) {
         let _ = std::fs::remove_file(&tmp);
@@ -460,7 +460,7 @@ mod tests {
     use super::*;
 
     fn dir(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("hc-{name}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("enso-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir
@@ -540,7 +540,7 @@ mod tests {
     fn a_missing_cookie_does_not_remove_a_host_display() {
         let mut env = std::collections::BTreeMap::from([
             ("DISPLAY".into(), "localhost:10.0".into()),
-            ("XAUTHORITY".into(), "/nonexistent/hc-cookie".into()),
+            ("XAUTHORITY".into(), "/nonexistent/enso-cookie".into()),
         ]);
         let before = env.clone();
         drop_unreachable_displays(&mut env);
@@ -737,7 +737,7 @@ pub fn process_exe(pid: u32) -> Option<PathBuf> {
 pub fn default_install_candidates() -> Vec<PathBuf> {
     let Some(home) = std::env::var_os("HOME") else { return Vec::new() };
     let dir = PathBuf::from(home).join(".local/bin");
-    vec![dir.join("herdr-core"), dir.join("hc")]
+    vec![dir.join("enso-server"), dir.join("enso")]
 }
 
 // --- Terminals -------------------------------------------------------------

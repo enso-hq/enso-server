@@ -9,7 +9,7 @@ use std::io::BufRead;
 #[test]
 fn what_runs_in_a_terminal_and_where_is_on_its_record_and_evented() {
     let mut s = Session::new();
-    s.env.push(("HC_FOREGROUND_MS".into(), "50".into()));
+    s.env.push(("ENSO_FOREGROUND_MS".into(), "50".into()));
     let sub = s.root.join("sub");
     std::fs::create_dir(&sub).unwrap();
     let t = run(&s, &["sh", "-c", &script(&s, &format!("w go; cd {}; exec sleep 100", sub.display()))]);
@@ -40,7 +40,7 @@ fn what_runs_in_a_terminal_and_where_is_on_its_record_and_evented() {
 #[test]
 fn reported_cwd_fills_in_when_process_cwd_is_unreadable() {
     const FOLDERS: [(&str, &str); 2] = [("first folder", "first%20folder"), ("second folder", "second%20folder")];
-    if let Some(root) = std::env::var_os("HC_TEST_CWD_REPORT_ROOT") {
+    if let Some(root) = std::env::var_os("ENSO_TEST_CWD_REPORT_ROOT") {
         let root = std::path::PathBuf::from(root);
         let next = || assert!(std::io::stdin().read_line(&mut String::new()).unwrap() > 0);
         println!("\x1b]7;file://localhost{}/first%20folder\x07ready to change folder", root.display());
@@ -58,7 +58,7 @@ fn reported_cwd_fills_in_when_process_cwd_is_unreadable() {
     }
 
     let mut s = Session::new();
-    s.env.push(("HC_FOREGROUND_MS".into(), "50".into()));
+    s.env.push(("ENSO_FOREGROUND_MS".into(), "50".into()));
     let root = s.root.canonicalize().unwrap();
     let readable = root.join("readable");
     std::fs::create_dir(&readable).unwrap();
@@ -70,7 +70,7 @@ fn reported_cwd_fills_in_when_process_cwd_is_unreadable() {
         &s,
         &[
             "env",
-            &format!("HC_TEST_CWD_REPORT_ROOT={}", root.display()),
+            &format!("ENSO_TEST_CWD_REPORT_ROOT={}", root.display()),
             exe.to_str().unwrap(),
             "--nocapture",
             "--exact",
@@ -108,7 +108,7 @@ fn reported_cwd_fills_in_when_process_cwd_is_unreadable() {
 #[test]
 fn root_agent_keeps_status_when_a_foreground_tool_returns() {
     let mut s = Session::new();
-    s.env.push(("HC_FOREGROUND_MS".into(), "50".into()));
+    s.env.push(("ENSO_FOREGROUND_MS".into(), "50".into()));
     let tool = executable(&s, &format!("#!/bin/sh\n{}", script(&s, "w finish")));
     let agent = executable(
         &s,
@@ -136,7 +136,7 @@ fn root_agent_keeps_status_when_a_foreground_tool_returns() {
 #[test]
 fn a_shell_that_execs_an_agent_keeps_its_status() {
     let mut s = Session::new();
-    s.env.push(("HC_FOREGROUND_MS".into(), "50".into()));
+    s.env.push(("ENSO_FOREGROUND_MS".into(), "50".into()));
     let agent = executable(&s, &format!("#!/bin/sh\n{}", script(&s, "r state=working; read -r action")));
     let t = run(&s, &["sh", "-c", &format!("exec {agent}")]);
     // Its argv is in front from the exec on, before it reports: wait for both.
@@ -150,8 +150,8 @@ fn a_shell_that_execs_an_agent_keeps_its_status() {
 #[test]
 fn a_template_command_wrapper_keeps_live_status() {
     let mut s = Session::new();
-    s.env.push(("HC_FOREGROUND_MS".into(), "50".into()));
-    let templates = s.root.join("config/herdr-core/templates");
+    s.env.push(("ENSO_FOREGROUND_MS".into(), "50".into()));
+    let templates = s.root.join("config/enso-server/templates");
     std::fs::create_dir_all(&templates).unwrap();
     std::fs::write(
         templates.join("agent.md"),
@@ -166,7 +166,7 @@ fn a_template_command_wrapper_keeps_live_status() {
 #[test]
 fn child_exit_before_a_foreground_sample_still_clears_status() {
     let mut s = Session::new();
-    s.env.push(("HC_FOREGROUND_MS".into(), "1000".into()));
+    s.env.push(("ENSO_FOREGROUND_MS".into(), "1000".into()));
     let t = run(&s, &["sh", "-m"]);
     wait_until("root foreground", || !get(&s, &t)["foreground"].is_null());
     let path = s.root.join("quick.sh");
@@ -179,7 +179,7 @@ fn child_exit_before_a_foreground_sample_still_clears_status() {
 #[test]
 fn a_shell_script_root_keeps_its_agents_status() {
     let mut s = Session::new();
-    s.env.push(("HC_FOREGROUND_MS".into(), "50".into()));
+    s.env.push(("ENSO_FOREGROUND_MS".into(), "50".into()));
     let agent = executable(&s, &format!("#!/bin/sh\n{}", script(&s, "r state=working; read -r action")));
     let wrapper = executable(&s, &format!("#!/bin/bash\n{agent}\n"));
     let t = run(&s, &["bash", &wrapper]);
@@ -188,7 +188,7 @@ fn a_shell_script_root_keeps_its_agents_status() {
     still_working_after_samples(&s, &t);
 }
 
-/// About four foreground samples (`HC_FOREGROUND_MS` 50) after the agent reported, its status stands.
+/// About four foreground samples (`ENSO_FOREGROUND_MS` 50) after the agent reported, its status stands.
 fn still_working_after_samples(s: &Session, t: &str) {
     std::thread::sleep(std::time::Duration::from_millis(200));
     assert_eq!(get(s, t)["status"]["state"], "working");
@@ -197,7 +197,7 @@ fn still_working_after_samples(s: &Session, t: &str) {
 #[test]
 fn an_app_command_wrapper_clears_status_after_execing_its_interactive_shell() {
     let mut s = Session::new();
-    s.env.push(("HC_FOREGROUND_MS".into(), "50".into()));
+    s.env.push(("ENSO_FOREGROUND_MS".into(), "50".into()));
     let agent = executable(&s, &format!("#!/bin/sh\n{}", script(&s, "r state=working; w done")));
     let t = run(&s, &["bash", "-lic", "\"$@\"; exec \"$0\" -li", "bash", &agent]);
     wait_until("agent status", || get(&s, &t)["status"]["state"] == "working");

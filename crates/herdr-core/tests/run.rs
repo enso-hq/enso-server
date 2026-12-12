@@ -1,4 +1,4 @@
-//! `hc run` works like a bash tool: it waits until the program is not
+//! `enso run` works like a bash tool: it waits until the program is not
 //! working (it exits, or says it is idle, done, blocked or error) and hands
 //! back the output, the exit code as its own. A timeout leaves it running.
 
@@ -8,8 +8,8 @@ mod common;
 
 use common::*;
 
-fn hc(s: &Session, args: &[&str]) -> (i32, String) {
-    let out = s.hc(args);
+fn enso(s: &Session, args: &[&str]) -> (i32, String) {
+    let out = s.enso(args);
     (out.status.code().unwrap_or(-1), String::from_utf8_lossy(&out.stdout).into_owned())
 }
 
@@ -83,14 +83,14 @@ fn callers_use_the_cores_terminal_identity() {
     let probe =
         r#"sh -c 'printf "identity=%s:%s:%s:%s\n" "$TERM" "$COLORTERM" "$TERM_PROGRAM" "${TERM_PROGRAM_VERSION-}"'"#;
     let expected = format!("identity=xterm-256color:truecolor:ghostty:{}", ghostty_vt::VERSION);
-    let (code, out) = hc(&s, &["run", probe]);
+    let (code, out) = enso(&s, &["run", probe]);
     assert_eq!(code, 0, "{out}");
     assert_eq!(out.trim(), expected, "{out:?}");
 
     // The outer pane supplies a real PTY to the nested CLI.
     let command =
         format!("TERM=xterm-kitty COLORTERM=24bit TERM_PROGRAM=kitty TERM_PROGRAM_VERSION=0.40 {BIN} run {probe}");
-    let (code, out) = hc(&s, &["run", "sh", "-c", &command]);
+    let (code, out) = enso(&s, &["run", "sh", "-c", &command]);
     assert_eq!(code, 0, "{out}");
     assert_eq!(out.trim(), expected, "{out:?}");
 
@@ -109,15 +109,15 @@ fn callers_use_the_cores_terminal_identity() {
 #[test]
 fn a_quick_command_returns_its_output_and_exit_code_and_leaves_no_note() {
     let mut s = Session::new();
-    s.env.push(("HC_QUIET_MS".into(), "0".into()));
+    s.env.push(("ENSO_QUIET_MS".into(), "0".into()));
     let parent = run(&s, &["sh", "-c", &script(&s, "r state=idle; cat")]);
-    let out = s.cmd().env("HC_TERMINAL_ID", &parent).args(["run", "sh", "-c", "echo hi; exit 3"]).output().unwrap();
+    let out = s.cmd().env("ENSO_TERMINAL_ID", &parent).args(["run", "sh", "-c", "echo hi; exit 3"]).output().unwrap();
     assert_eq!(out.status.code(), Some(3), "the program's exit code");
     assert!(String::from_utf8_lossy(&out.stdout).contains("hi"));
     std::thread::sleep(std::time::Duration::from_millis(500));
-    assert!(!text(&s, &parent).contains("<hc>"), "it saw the exit itself: no note\n{}", text(&s, &parent));
+    assert!(!text(&s, &parent).contains("<enso>"), "it saw the exit itself: no note\n{}", text(&s, &parent));
 
-    let (code, out) = hc(&s, &["run", "echo a && echo b | tr b c"]);
+    let (code, out) = enso(&s, &["run", "echo a && echo b | tr b c"]);
     assert_eq!(code, 0);
     assert!(out.contains("a\nc"), "one quoted string is a shell line: {out:?}");
 }
@@ -125,10 +125,10 @@ fn a_quick_command_returns_its_output_and_exit_code_and_leaves_no_note() {
 #[test]
 fn a_waited_run_with_rm_returns_output_and_exit_before_removing_the_terminal() {
     let s = Session::new();
-    let (code, out) = hc(&s, &["run", "--rm", "sh", "-c", "echo finished; exit 7"]);
+    let (code, out) = enso(&s, &["run", "--rm", "sh", "-c", "echo finished; exit 7"]);
     assert_eq!(code, 7, "{out:?}");
-    assert_eq!(out.trim(), "finished\n[hc] t1 exited (exit 7)");
-    assert!(!s.hc(&["get", "t1"]).status.success());
+    assert_eq!(out.trim(), "finished\n[enso] t1 exited (exit 7)");
+    assert!(!s.enso(&["get", "t1"]).status.success());
 }
 
 #[test]
@@ -138,7 +138,7 @@ fn restart_removes_a_saved_finished_rm_terminal() {
     s.json(&["server", "stop"]);
 
     // A core that exited before returning a waited run's result can leave this record behind.
-    let state = s.root.join("state/herdr-core/test");
+    let state = s.root.join("state/enso-server/test");
     let path = state.join("terminals.json");
     let snapshot = state.join("screens/t1.snap");
     let mut registry: serde_json::Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
@@ -162,28 +162,28 @@ fn pagers_never_hold_a_run_and_huge_output_keeps_its_tail() {
     );
     assert!(std::process::Command::new("sh").args(["-c", &setup]).status().unwrap().success());
     // Longer than the 120-row screen: git would open less and wait.
-    let (code, out) = hc(&s, &["run", "--timeout", "10", "--cwd", &r, "git", "log", "--oneline"]);
+    let (code, out) = enso(&s, &["run", "--timeout", "10", "--cwd", &r, "git", "log", "--oneline"]);
     assert_eq!(code, 0, "{out}");
     assert!(out.contains(" c1\n") || out.trim_end().ends_with(" c1"), "all of it, no pager");
 
-    let (code, out) = hc(&s, &["run", "awk 'BEGIN{for(i=1;i<=1000;i++) printf \"%0180d\\n\", i}'"]);
+    let (code, out) = enso(&s, &["run", "awk 'BEGIN{for(i=1;i<=1000;i++) printf \"%0180d\\n\", i}'"]);
     assert_eq!(code, 0);
     assert!(out.len() < 60_000, "capped: {} bytes", out.len());
-    assert!(out.starts_with("[hc] earlier output cut: hc read t"), "{}", &out[..100]);
+    assert!(out.starts_with("[enso] earlier output cut: enso read t"), "{}", &out[..100]);
     assert!(out.trim_end().ends_with(&format!("{:0180}", 1000)), "the tail is kept");
 }
 
 #[test]
 fn a_program_that_says_it_stopped_working_returns_and_a_slow_one_keeps_running() {
     let s = Session::new();
-    let (code, out) = hc(
+    let (code, out) = enso(
         &s,
         &["run", "sh", "-c", &script(&s, "r state=working; echo busy; sleep 0.4; echo ready; r state=idle; cat")],
     );
     assert_eq!(code, 0);
     assert!(out.contains("ready") && out.contains("idle"), "back once idle, not at working: {out:?}");
 
-    let (code, out) = hc(&s, &["run", "--timeout", "0.5", "sh", "-c", "echo started; sleep 100"]);
+    let (code, out) = enso(&s, &["run", "--timeout", "0.5", "sh", "-c", "echo started; sleep 100"]);
     assert_eq!(code, 124, "timed out, like timeout(1)");
     assert!(out.contains("started") && out.contains("still running as t2"), "{out:?}");
     assert_eq!(get(&s, "t2")["state"], "live");

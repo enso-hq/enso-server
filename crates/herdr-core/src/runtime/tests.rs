@@ -405,7 +405,7 @@ async fn a_wait_leaves_nothing_registered_however_it_ends() {
 }
 
 fn test_core() -> (Arc<Core>, PathBuf) {
-    let root = std::env::temp_dir().join(format!("hc-persistence-{}", platform::random_hex()));
+    let root = std::env::temp_dir().join(format!("enso-persistence-{}", platform::random_hex()));
     let paths = Paths {
         state: root.join("state"),
         config: root.join("config.toml"),
@@ -461,7 +461,7 @@ async fn label_and_kill_reply_with_the_record_observed_before_flushing() {
 #[test]
 fn a_blocked_registry_write_does_not_hold_the_core_lock() {
     use std::os::unix::ffi::OsStrExt;
-    let root = crate::test_tmp().join(format!("hc-save-lock-{}", platform::random_hex()));
+    let root = crate::test_tmp().join(format!("enso-save-lock-{}", platform::random_hex()));
     let paths = Paths {
         state: root.join("state"),
         config: root.join("config.toml"),
@@ -498,7 +498,7 @@ fn a_blocked_registry_write_does_not_hold_the_core_lock() {
 
 #[tokio::test]
 async fn a_prepared_restart_survives_sigterm_and_rejects_stop() {
-    let root = std::env::temp_dir().join(format!("hc-restart-stop-{}", platform::random_hex()));
+    let root = std::env::temp_dir().join(format!("enso-restart-stop-{}", platform::random_hex()));
     let paths = Paths {
         state: root.join("state"),
         config: root.join("config.toml"),
@@ -541,7 +541,7 @@ fn host_shutdown_is_lost_without_overriding_explicit_actions() {
 #[cfg(unix)]
 #[test]
 fn a_new_holder_of_another_build_reports_both_identities() {
-    let root = crate::test_tmp().join(format!("hc-holder-build-{}", platform::random_hex()));
+    let root = crate::test_tmp().join(format!("enso-holder-build-{}", platform::random_hex()));
     let paths = Paths {
         state: root.join("state"),
         config: root.join("config.toml"),
@@ -660,7 +660,7 @@ fn still_live(core: &Core, id: u32) -> bool {
 #[cfg(unix)]
 #[test]
 fn a_link_whose_reading_fails_reconnects_but_not_twice_in_a_row() {
-    let root = crate::test_tmp().join(format!("hc-holder-relink-{}", platform::random_hex()));
+    let root = crate::test_tmp().join(format!("enso-holder-relink-{}", platform::random_hex()));
     let (core, id, reports) = on_fake_holder(&root, &["welcome garbage", "welcome garbage", ""]);
     assert_eq!(
         reported(&reports, 5),
@@ -676,7 +676,7 @@ fn a_link_whose_reading_fails_reconnects_but_not_twice_in_a_row() {
 #[cfg(unix)]
 #[test]
 fn a_reconnect_the_holder_never_answers_gives_up_and_frees_holder_start() {
-    let root = crate::test_tmp().join(format!("hc-holder-relink-{}", platform::random_hex()));
+    let root = crate::test_tmp().join(format!("enso-holder-relink-{}", platform::random_hex()));
     let (core, id, reports) = on_fake_holder(&root, &["welcome garbage", ""]);
     assert_eq!(reported(&reports, 4), ["0 closed", "0 hello", "1 closed", "1 hello"]);
     let start = Instant::now();
@@ -692,7 +692,7 @@ fn a_reconnect_the_holder_never_answers_gives_up_and_frees_holder_start() {
 #[cfg(unix)]
 #[test]
 fn a_reconnect_whose_handshake_is_done_is_not_cut_however_slow_the_rest() {
-    let root = crate::test_tmp().join(format!("hc-holder-relink-{}", platform::random_hex()));
+    let root = crate::test_tmp().join(format!("enso-holder-relink-{}", platform::random_hex()));
     let (core, id, reports) = on_fake_holder(&root, &["welcome garbage", "welcome"]);
     while reports.recv_timeout(Duration::from_secs(5)).unwrap() != "1 hello" {}
     // Adopting waits for this lock: slow, but after the welcome came in time.
@@ -714,7 +714,7 @@ fn a_reconnect_whose_handshake_is_done_is_not_cut_however_slow_the_rest() {
 #[cfg(unix)]
 #[test]
 fn a_reconnect_that_fails_leaves_the_holders_terminals_live() {
-    let root = crate::test_tmp().join(format!("hc-holder-relink-{}", platform::random_hex()));
+    let root = crate::test_tmp().join(format!("enso-holder-relink-{}", platform::random_hex()));
     let (core, id, reports) = on_fake_holder(&root, &["welcome garbage", "garbage"]);
     assert_eq!(reported(&reports, 4), ["0 closed", "0 hello", "1 closed", "1 hello"]);
     assert!(core.lock().holders.is_empty());
@@ -726,7 +726,7 @@ fn a_reconnect_that_fails_leaves_the_holders_terminals_live() {
 #[cfg(unix)]
 #[tokio::test]
 async fn waiting_for_holder_start_does_not_block_the_core_executor() {
-    let root = crate::test_tmp().join(format!("hc-holder-start-{}", platform::random_hex()));
+    let root = crate::test_tmp().join(format!("enso-holder-start-{}", platform::random_hex()));
     let paths = Paths {
         state: root.join("state"),
         config: root.join("config.toml"),
@@ -845,7 +845,7 @@ fn adopting_a_holder_whose_tail_repeats_the_status_announces_nothing() {
 
 #[tokio::test]
 async fn cancelled_stitch_restores_viewport_before_releasing_busy_gate() {
-    let root = crate::test_tmp().join(format!("hc-stitch-cancel-{}", platform::random_hex()));
+    let root = crate::test_tmp().join(format!("enso-stitch-cancel-{}", platform::random_hex()));
     let paths = Paths {
         state: root.join("state"),
         config: root.join("config.toml"),

@@ -109,7 +109,7 @@ fn fit_tail_lines(lines: &[String], budget: usize) -> Vec<&str> {
 }
 
 /// What a child can't say itself: it is blocked, it hit an error, or it is
-/// gone. Everything else it reports with hc send. `address`: the child as
+/// gone. Everything else it reports with enso send. `address`: the child as
 /// its parent calls it (`rohan/t7` from another machine). `last`: the last
 /// lines of a plain program that ended, shown before where to read more.
 fn note(t: &Terminal, address: &str, last: &[String], max_bytes: Option<usize>) -> String {
@@ -131,8 +131,8 @@ fn note(t: &Terminal, address: &str, last: &[String], max_bytes: Option<usize>) 
         (format!("exited ({how})"), "Read")
     };
     let name = t.name.as_ref().or(t.template.as_ref()).map(|n| format!(" {n}")).unwrap_or_default();
-    let head = format!("<hc>{address}{name} {what}");
-    let tail = format!("{look}: hc read {address}</hc>");
+    let head = format!("<enso>{address}{name} {what}");
+    let tail = format!("{look}: enso read {address}</enso>");
     let kept: Vec<&str> = match max_bytes {
         Some(limit) => {
             let overhead = head.len() + ". Last lines:\n\n".len() + tail.len();
@@ -192,7 +192,7 @@ impl Core {
     /// a tag that says who sent it. As is when either isn't an agent: a person,
     /// a shell, a dialog. `reach`: also say how to answer (a worker's first message).
     pub fn tagged(&self, from: Option<&str>, to: u32, text: &str, reach: bool) -> String {
-        // `notes = false`: nothing hc adds on its own, tags included.
+        // `notes = false`: nothing enso adds on its own, tags included.
         if !self.notes_on() {
             return text.to_string();
         }
@@ -203,13 +203,13 @@ impl Core {
         if let Some(afar) = from.filter(|f| f.rsplit_once('/').is_some_and(|(_, local)| parse_id(local).is_some()))
             && target.is_some_and(|t| t.status.is_some())
         {
-            return format!("<hc from=\"{afar}\">{text}</hc>");
+            return format!("<enso from=\"{afar}\">{text}</enso>");
         }
         match sender.filter(|s| s.reported && target.is_some_and(|t| t.reported)) {
             Some(s) if reach => {
-                format!("<hc from=\"{}\" reach=\"hc send {} when done or stuck\">{text}</hc>", who(s), s.address)
+                format!("<enso from=\"{}\" reach=\"enso send {} when done or stuck\">{text}</enso>", who(s), s.address)
             }
-            Some(s) => format!("<hc from=\"{}\">{text}</hc>", who(s)),
+            Some(s) => format!("<enso from=\"{}\">{text}</enso>", who(s)),
             None => text.to_string(),
         }
     }
@@ -421,26 +421,26 @@ mod tests {
         });
         t.status.as_mut().unwrap().state = "blocked".into();
         t.status.as_mut().unwrap().kind = Some("permission".into());
-        assert_eq!(note(t, "t1", &[], None), "<hc>t1 reviewer is blocked (permission). See: hc read t1</hc>");
+        assert_eq!(note(t, "t1", &[], None), "<enso>t1 reviewer is blocked (permission). See: enso read t1</enso>");
         t.status.as_mut().unwrap().state = "error".into();
         t.status.as_mut().unwrap().msg = format!("rate limited\n{}", "x".repeat(500));
         assert_eq!(
             note(t, "t1", &[], None),
-            "<hc>t1 reviewer hit an error: rate limited. See: hc read t1</hc>",
+            "<enso>t1 reviewer hit an error: rate limited. See: enso read t1</enso>",
             "its first line"
         );
         t.status.as_mut().unwrap().msg.clear();
-        assert_eq!(note(t, "t1", &[], None), "<hc>t1 reviewer hit an error. See: hc read t1</hc>");
+        assert_eq!(note(t, "t1", &[], None), "<enso>t1 reviewer hit an error. See: enso read t1</enso>");
         r.finish(id, Some(3), None, "exited", 1);
         assert_eq!(
             note(&r.terminals[&id], "vps/t1", &[], Some(crate::remote::MAX_AFAR_NOTE_BYTES)),
-            "<hc>vps/t1 reviewer exited (exit 3). Read: hc read vps/t1</hc>"
+            "<enso>vps/t1 reviewer exited (exit 3). Read: enso read vps/t1</enso>"
         );
         let last = last_lines("a\n\n  \nb\x1b[201~\tc\n");
         assert_eq!(last, ["a", "b[201~\tc"], "blanks and control characters dropped");
         assert_eq!(
             note(&r.terminals[&id], "t1", &last, None),
-            "<hc>t1 reviewer exited (exit 3). Last lines:\na\nb[201~\tc\nRead: hc read t1</hc>"
+            "<enso>t1 reviewer exited (exit 3). Last lines:\na\nb[201~\tc\nRead: enso read t1</enso>"
         );
     }
 
@@ -460,9 +460,9 @@ mod tests {
         // Remote parent (`Some(MAX_AFAR_NOTE_BYTES)`): trims from the front so identity, diagnostic, and read hint fit.
         let rendered = note(&r.terminals[&id], "vps/t1", &lines, Some(crate::remote::MAX_AFAR_NOTE_BYTES));
         assert!(rendered.len() <= crate::remote::MAX_AFAR_NOTE_BYTES, "len={}", rendered.len());
-        assert!(rendered.starts_with("<hc>vps/t1 exited (exit 1). Last lines:\n"));
+        assert!(rendered.starts_with("<enso>vps/t1 exited (exit 1). Last lines:\n"));
         assert!(rendered.contains("FINAL DIAGNOSTIC: build failed at main.rs:42"));
-        assert!(rendered.ends_with("\nRead: hc read vps/t1</hc>"));
+        assert!(rendered.ends_with("\nRead: enso read vps/t1</enso>"));
         assert!(!rendered.contains("early-01:"), "earliest lines should be trimmed from the front");
 
         // Even a single oversized multibyte line keeps its valid UTF-8 suffix plus identity and read hint.
@@ -470,7 +470,7 @@ mod tests {
         let rendered_huge = note(&r.terminals[&id], "vps/t1", &huge_single, Some(crate::remote::MAX_AFAR_NOTE_BYTES));
         assert!(rendered_huge.len() <= crate::remote::MAX_AFAR_NOTE_BYTES);
         assert!(rendered_huge.contains("TAIL_OK"));
-        assert!(rendered_huge.ends_with("\nRead: hc read vps/t1</hc>"));
+        assert!(rendered_huge.ends_with("\nRead: enso read vps/t1</enso>"));
     }
 
     #[test]

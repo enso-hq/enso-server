@@ -2,7 +2,7 @@ use super::*;
 
 #[tokio::test]
 async fn provisional_grants_survive_only_successful_or_ambiguous_launches() {
-    let root = crate::test_tmp().join(format!("hc-run-grants-{}", crate::platform::random_hex()));
+    let root = crate::test_tmp().join(format!("enso-run-grants-{}", crate::platform::random_hex()));
     let paths = crate::paths::Paths {
         socket: root.join("core.sock"),
         holder_socket: root.join("holder.sock"),

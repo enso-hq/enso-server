@@ -1,5 +1,5 @@
 use super::{Session, wait_until};
-use herdr_core::holder_proto as proto;
+use enso_server::holder_proto as proto;
 use std::time::Duration;
 
 /// A holder on its own, driven by the test as its core; killed when dropped.
@@ -14,7 +14,7 @@ impl Drop for RawHolder {
 
 pub fn raw_holder(s: &Session, name: &str) -> (RawHolder, std::path::PathBuf) {
     let socket = s.root.join(format!("run/{name}.sock"));
-    let holder = s.cmd().env("HC_HOLDER_GRACE_MS", "60000").arg("hold").arg("--socket").arg(&socket).spawn().unwrap();
+    let holder = s.cmd().env("ENSO_HOLDER_GRACE_MS", "60000").arg("hold").arg("--socket").arg(&socket).spawn().unwrap();
     wait_until("holder listening", || std::os::unix::net::UnixStream::connect(&socket).is_ok());
     (RawHolder(holder), socket)
 }

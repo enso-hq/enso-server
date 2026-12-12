@@ -84,7 +84,7 @@ pub(super) async fn start_hosted(
                 NetworkMode::Hosted { cloud_url: current_url, .. } if current_url == &cloud_url => {}
                 _ => {
                     return Err(error(
-                        "this session is already enrolled in another network; run `hc network leave` first",
+                        "this session is already enrolled in another network; run `enso network leave` first",
                     ));
                 }
             }
@@ -211,7 +211,7 @@ pub(super) async fn finish_hosted<G>(
             }
             let reason = match rejected {
                 Ok(Ok(LoginPollResponse::Denied)) => "login denied in browser",
-                _ => "login code expired; run `hc login` again",
+                _ => "login code expired; run `enso login` again",
             };
             return Err(error(reason));
         }
@@ -315,7 +315,7 @@ pub(crate) async fn create_self_hosted_network(
         if let Some(existing) = store::load_network(paths)?
             && existing.replay().is_ok_and(|state| state.is_live_member(existing.public_key(), now))
         {
-            return Err(error("this session is already enrolled in a network; run `hc network leave` first"));
+            return Err(error("this session is already enrolled in a network; run `enso network leave` first"));
         }
 
         if let Some(pending) = store::load_optional::<PendingClaim>(&pending_claim_path)?
@@ -373,7 +373,7 @@ pub(crate) async fn create_self_hosted_network(
     if let Some(existing) = store::load_network(paths)?
         && existing.replay().is_ok_and(|state| state.is_live_member(existing.public_key(), clock()))
     {
-        return Err(error("this session is already enrolled in a network; run `hc network leave` first"));
+        return Err(error("this session is already enrolled in a network; run `enso network leave` first"));
     }
 
     let mut local = LocalNetwork::new(

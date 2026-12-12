@@ -1,4 +1,4 @@
-//! `hc`: one API call per command. Tables for people, JSON when piped or `--json`.
+//! `enso`: one API call per command. Tables for people, JSON when piped or `--json`.
 
 use crate::api::{
     AttachParams, ExecParams, InterruptParams, KeysParams, LabelParams, ListParams, PutParams, ReadParams, RunParams,
@@ -28,7 +28,7 @@ use server::*;
 use update::*;
 
 #[derive(Parser)]
-#[command(name = "hc", version, about = "herdr-core: a terminal runtime for coding agents")]
+#[command(name = "enso", version, about = "enso-server: a terminal runtime for coding agents")]
 struct Cli {
     /// JSON output even in a terminal.
     #[arg(long, global = true)]
@@ -39,7 +39,7 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Cmd {
-    /// Start a program, or a template by name with its task: hc run reviewer "review src/x.rs".
+    /// Start a program, or a template by name with its task: enso run reviewer "review src/x.rs".
     Run(RunParams),
     /// List live terminals.
     Ls {
@@ -107,14 +107,14 @@ enum Cmd {
     },
     /// Follow fact changes as they happen (one JSON line each when piped).
     Events(SubscribeParams),
-    /// Templates you can run by name (~/.config/herdr-core/templates).
+    /// Templates you can run by name (~/.config/enso-server/templates).
     Templates,
-    /// Swap this hc for another build and restart (terminals keep running).
+    /// Swap this enso for another build and restart (terminals keep running).
     Update {
-        /// A herdr-core binary to use (default: download the latest release).
+        /// A enso-server binary to use (default: download the latest release).
         #[arg(long, value_name = "FILE", conflicts_with = "version")]
         from: Option<std::path::PathBuf>,
-        /// At least this release (`0.1.4`): nothing changes when this hc is
+        /// At least this release (`0.1.4`): nothing changes when this enso is
         /// already that or newer.
         #[arg(long, value_name = "X.Y.Z", value_parser = release_version)]
         version: Option<String>,
@@ -125,9 +125,9 @@ enum Cmd {
     },
     /// Every API method with its JSON Schema, for app builders.
     Schema,
-    /// Speak the protocol over stdin/stdout (`ssh box hc connect`).
+    /// Speak the protocol over stdin/stdout (`ssh box enso connect`).
     Connect {
-        /// The hc session to reach, like HC_SESSION (one command that reads
+        /// The enso session to reach, like ENSO_SESSION (one command that reads
         /// the same in sh, cmd and PowerShell).
         #[arg(long)]
         session: Option<String>,
@@ -184,7 +184,7 @@ pub fn main() -> i32 {
     let cli = match Cli::try_parse_from(std::env::args_os().take(1).chain(args.iter().cloned())) {
         Ok(cli) => cli,
         Err(e) if !e.use_stderr() || !(piped || args.iter().any(|a| a == "--json")) => e.exit(),
-        Err(e) => return fail(&RpcError::new("usage", usage_message(&e), "see `hc --help`"), true),
+        Err(e) => return fail(&RpcError::new("usage", usage_message(&e), "see `enso --help`"), true),
     };
     // A template's trailing flags may include --json: parse them before choosing how to print.
     let (cmd, asked) = match cli.cmd {
@@ -295,12 +295,12 @@ fn cancelled() -> RpcError {
     RpcError::new("cancelled", "", "")
 }
 
-/// Bare `hc`: a picker with "new" on top in a terminal, an overview when piped.
+/// Bare `enso`: a picker with "new" on top in a terminal, an overview when piped.
 fn bare(paths: &Paths, json: bool) -> Result<Option<Out>, RpcError> {
     let list = call(paths, "terminal.list", json!({}))?;
     if !interactive(json) {
         let mut r = list;
-        r["commands"] = json!(["hc run <cmd>", "hc ls", "hc read <t>", "hc attach <t>", "hc --skill"]);
+        r["commands"] = json!(["enso run <cmd>", "enso ls", "enso read <t>", "enso attach <t>", "enso --skill"]);
         let human = table(&r);
         return Ok(Some(Out { json: r, human }));
     }
@@ -334,7 +334,7 @@ fn bare(paths: &Paths, json: bool) -> Result<Option<Out>, RpcError> {
         .into_iter()
         .map(|(name, ts)| (name, choices.iter().cloned().chain(items(&ts, false)).collect()))
         .collect();
-    let chosen = picker::pick("herdr-core", &orders).ok_or_else(cancelled)?;
+    let chosen = picker::pick("enso-server", &orders).ok_or_else(cancelled)?;
     let address = if chosen.is_empty() {
         // Our shell if we have one, else the machine's own (Windows has no $SHELL).
         let argv: Vec<String> = std::env::var("SHELL").into_iter().filter(|s| !s.is_empty()).collect();
@@ -507,18 +507,19 @@ fn run(cmd: Option<Cmd>, json: bool, asked: bool) -> Result<Option<Out>, RpcErro
             let r = call("terminal.read", to(&p))?;
             let mut human = r["text"].as_str().unwrap_or_default().to_string();
             if r["why"] == "working" {
-                human.push_str("\n[hc] only its screen: it is working; read again once it stops for its history");
+                human.push_str("\n[enso] only its screen: it is working; read again once it stops for its history");
             } else if let Some(state @ ("blocked" | "error")) = r["why"].as_str() {
-                human
-                    .push_str(&format!("\n[hc] only its screen: it is {state}; history is not scrolled in this state"));
+                human.push_str(&format!(
+                    "\n[enso] only its screen: it is {state}; history is not scrolled in this state"
+                ));
             } else if r["why"] == "gap" {
                 human.push_str(
-                    "\n[hc] incomplete: it scrolled past blank rows (like a picture); rows there may be missing",
+                    "\n[enso] incomplete: it scrolled past blank rows (like a picture); rows there may be missing",
                 );
             } else if r["why"] == "unaligned" {
-                human.push_str("\n[hc] incomplete: it lost its place scrolling up; older output is missing");
+                human.push_str("\n[enso] incomplete: it lost its place scrolling up; older output is missing");
             } else if r["complete"] == false {
-                human.push_str("\n[hc] incomplete: older output may be missing");
+                human.push_str("\n[enso] incomplete: older output may be missing");
             }
             // Its output is text: plain even when piped, JSON only when asked.
             if !asked {
@@ -555,7 +556,7 @@ fn run(cmd: Option<Cmd>, json: bool, asked: bool) -> Result<Option<Out>, RpcErro
             let paths = match session {
                 Some(s) => {
                     // SAFETY: no other thread runs yet; a core this starts inherits it.
-                    unsafe { std::env::set_var("HC_SESSION", s) };
+                    unsafe { std::env::set_var("ENSO_SESSION", s) };
                     Paths::from_env()?
                 }
                 None => paths,
@@ -614,37 +615,37 @@ fn run(cmd: Option<Cmd>, json: bool, asked: bool) -> Result<Option<Out>, RpcErro
         }
         Cmd::Server { action: ServerCmd::Stop } => stop(&paths)?,
         Cmd::Update { from: None, version, force } => {
-            let this = format!("hc {}", env!("CARGO_PKG_VERSION"));
+            let this = format!("enso {}", env!("CARGO_PKG_VERSION"));
             if let Some(v) = &version
                 && !force
-                && !older(&this, &format!("hc {v}"))
+                && !older(&this, &format!("enso {v}"))
                 && !crate::platform::needs_bundle_update()
             {
                 let human = format!("{this} is already {v} or newer");
                 return Ok(Some(up_to_date(&paths, v, human)?));
             }
-            // Only when asked: hc never checks for updates on its own.
+            // Only when asked: enso never checks for updates on its own.
             let scratch = crate::releases::Scratch::new()?;
             let requested = version
                 .as_deref()
-                .map(|v| if !force && !older(&this, &format!("hc {v}")) { env!("CARGO_PKG_VERSION") } else { v });
+                .map(|v| if !force && !older(&this, &format!("enso {v}")) { env!("CARGO_PKG_VERSION") } else { v });
             let m = crate::releases::manifest(requested, &scratch.0)?;
             // Apps and scripts built for this generation would break on another one.
             if m.generation != crate::api::GENERATION && !force {
                 return Err(RpcError::new(
                     "refused",
                     format!(
-                        "hc {} speaks protocol generation {}, this hc {}: apps built for it would stop working",
+                        "enso {} speaks protocol generation {}, this enso {}: apps built for it would stop working",
                         m.version,
                         m.generation,
                         crate::api::GENERATION
                     ),
-                    "update the apps that use hc first, then hc update --force",
+                    "update the apps that use enso first, then enso update --force",
                 ));
             }
             if version.is_none()
                 && !force
-                && !older(&this, &format!("hc {}", m.version))
+                && !older(&this, &format!("enso {}", m.version))
                 && !crate::platform::needs_bundle_update()
             {
                 let human = format!("{this} is up to date (latest release: {})", m.version);
@@ -692,7 +693,7 @@ fn here() -> Option<String> {
     Some(logical.unwrap_or_else(|| real.display().to_string()))
 }
 
-/// A folder here as the caller means it: relative ones start where hc runs,
+/// A folder here as the caller means it: relative ones start where enso runs,
 /// not where the core does.
 fn from_here(cwd: Option<String>) -> Option<String> {
     match (cwd, here()) {
@@ -701,7 +702,7 @@ fn from_here(cwd: Option<String>) -> Option<String> {
     }
 }
 
-/// Who is asking: this hc terminal, else the shell or script that ran us.
+/// Who is asking: this enso terminal, else the shell or script that ran us.
 fn caller() -> String {
     client::terminal_id().unwrap_or_else(|| format!("ppid:{}", crate::platform::parent_pid()))
 }

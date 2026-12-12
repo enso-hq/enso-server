@@ -212,7 +212,7 @@ const RESTORE_MAX: Duration = Duration::from_secs(10);
 const MAX_PACE: Duration = Duration::from_secs(1);
 
 fn limit() -> Duration {
-    Duration::from_millis(std::env::var("HC_STITCH_MS").ok().and_then(|v| v.parse().ok()).unwrap_or(15_000))
+    Duration::from_millis(std::env::var("ENSO_STITCH_MS").ok().and_then(|v| v.parse().ok()).unwrap_or(15_000))
 }
 
 /// A stitched read's text, whether it is complete, and if not, why.
@@ -891,7 +891,7 @@ mod tests {
 
     #[test]
     fn stitch_guard_clears_stitching_and_busy_gate_on_drop() {
-        let dir = crate::test_tmp().join(format!("hc-stitch-guard-{}", crate::platform::random_hex()));
+        let dir = crate::test_tmp().join(format!("enso-stitch-guard-{}", crate::platform::random_hex()));
         let paths = crate::paths::Paths {
             socket: dir.join("core.sock"),
             holder_socket: dir.join("holder.sock"),
@@ -917,7 +917,7 @@ mod tests {
 
     #[test]
     fn cache_capture_skips_stale_sequence() {
-        let dir = crate::test_tmp().join(format!("hc-stitch-cache-{}", crate::platform::random_hex()));
+        let dir = crate::test_tmp().join(format!("enso-stitch-cache-{}", crate::platform::random_hex()));
         let paths = crate::paths::Paths {
             socket: dir.join("core.sock"),
             holder_socket: dir.join("holder.sock"),
