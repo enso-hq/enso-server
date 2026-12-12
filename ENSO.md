@@ -52,10 +52,10 @@ Enso shows every terminal as a tab, and each tab is itself an `enso attach`. A p
 in a tab puts one terminal inside another, and two terminals that show each other repeat their output forever
 (a flood of focus reports and colour replies typed into the shell). So, with `viewer` off:
 
-- Bare `enso` in a terminal prints what is running and the everyday commands, then exits. It opens no picker
-  and starts no shell. Piped, it prints what upstream prints.
-- `enso --help` is our own text, [`src/enso-help.txt`](crates/herdr-core/src/enso-help.txt), which leads with
-  `run`, `send`, `read`, `wait`, `ls`, `events` and leaves `attach` out. Upstream's `help.txt` is untouched.
+- Bare `enso` in a terminal prints the help and exits, as bare `rex` does. It opens no picker and starts no
+  shell. Piped, it prints what upstream prints.
+- `enso --help` is our own text, [`src/enso-help.txt`](crates/herdr-core/src/enso-help.txt), grouped as Rex groups its
+  own (Common commands, Terminals, Automation, Machines, Server) and without `attach`. Upstream's `help.txt` is untouched.
 - `enso attach` still works (Enso's tabs use it, and so does a plain terminal on a machine without the app),
   but it is hidden, and typed inside an enso terminal it refuses. `ENSO_NEST=1 enso attach <t>` nests anyway.
 - `enso show <t>` asks the Enso app to bring that terminal's tab forward. It sets the label `enso.show` on the

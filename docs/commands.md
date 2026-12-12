@@ -8,70 +8,52 @@ Run `just docs` to refresh it and `just docs-check` to check it.
 ## enso
 
 ```text
-enso - the terminals behind your Enso tabs
+Run programs in the terminals behind your Enso tabs.
 
-Usage: enso <command> [options]
-       enso               what is running, and the everyday commands
+Usage:
+  enso [command] [flags]
 
-Everyday
-  run <cmd|template> [task]   run it and wait like a shell (--bg: don't wait)
-  send <t> <text>             paste text and press enter
-  read <t>                    print its screen and history
-  wait <t>                    wait until it stops working (--output X: until it prints X,
-                              --children: your helpers). Use it instead of sleep.
-  ls                          list live terminals (--all: finished too)
-                              --table prints a table even when piped
-  events                      follow changes live
-  show <t>                    bring its tab forward in Enso
+Common commands:
+  run   Run a program or a template in a new terminal
+  send  Paste text into a terminal and press Enter
+  read  Print a terminal's screen and history
+  wait  Wait until a terminal stops working
+  ls    List terminals
+  show  Bring a terminal's tab forward in Enso
 
-One terminal
-  get <t>                     show one terminal
-  keys <t> <keys...>          press keys: enter, esc, up, ctrl+c
-  interrupt <t>               press the stop key, report what happened
-  put <t> <file>              send a file beside it, print where it landed
-  kill <t>                    end its program
-  rm <t>                      remove a finished terminal
-  label <t> k=v...            set labels
-  keep <t> [--off]            recover lost terminals in place (also run --keep)
-                              signal death recovers too; streams end on loss
+Terminals:
+  get        Show one terminal
+  keys       Press named keys in a terminal
+  interrupt  Press the stop key and report what happened
+  put        Send a file beside a terminal
+  kill       End a terminal's program
+  rm         Remove a finished terminal
+  label      Set labels on a terminal
+  keep       Bring a terminal back after a crash or reboot
 
-Machines
-  machine add|ls|login|update|rename|rm   machines over SSH or a command
-                              (--via 'fly ssh console -a x --pty=false -C')
+Automation:
+  events     Follow changes as they happen
+  templates  List the templates you can run by name
+  exec       Run a program without a terminal
+  file       Read, write or edit a file
 
-No terminal
-  exec [--on m] <cmd>         run it, print exactly what it wrote, exit with its code
-                              (-i: feed it what is piped in)
-  file read|write|edit [--on m] <path>
-                              a file here or there: print it, write what is piped
-                              in, or replace exact text (--old X --new Y)
+Machines:
+  machine  Add and manage other machines
 
-More
-  templates                   list templates
-  server start|stop|status|restart
-                              stop parks kept terminals; next start resumes them or opens shells
-  update --from <file>        swap in another build (terminals keep running)
-  connect                     the API over stdin/stdout (ssh box enso connect)
-  schema                      the API as JSON Schema, for app builders
+Server:
+  server   Start, stop or inspect the server
+  update   Swap in another build while terminals keep running
+  connect  Speak the API over stdin and stdout
+  schema   Print the API as JSON Schema
 
-<t> is an address like t7 or t1b, or a name. In a terminal, read, get, kill,
-rm, wait and interrupt pick one when it's left out.
-Options: --json (default when piped; run and read print text), -V --version,
---licenses (what enso includes, and their licenses).
-Per command: enso <command> --help
-Settings: ~/.config/enso-server/config.toml. notes = false: enso types nothing
-on its own (no notes to parent agents, no <enso> tags on messages).
-shell = ["nu"] overrides the shell for new terminals and keep recovery.
-draft_wait = 60: seconds a draft holds sends and notes after your last key;
-0 keeps only the quiet pause. Changes apply to the next delivery.
+Options:
+      --json      print JSON, the default when piped
+  -V, --version   print the version
+      --licenses  print what enso includes, and their licenses
+  -h, --help      help for enso
 
-Examples
-  enso run --on vps "cd app && npm test"     like ssh, in a terminal that stays
-  enso run --bg claude                       Claude Code in a new terminal
-  enso send t3 "run the tests again"         talk to the program in t3
-  enso show t3                               go to its tab in Enso
-  enso run reviewer "review src/x.rs"        a template with a task
-
+A terminal is named by its address, like t7, or by its name.
+Use "enso [command] --help" for more about a command.
 Agent? Run: enso --skill
 ```
 

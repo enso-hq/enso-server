@@ -304,7 +304,7 @@ fn bare(paths: &Paths, json: bool) -> Result<Option<Out>, RpcError> {
     if !interactive(json) || !crate::enso::VIEWER {
         let mut r = list;
         r["commands"] = crate::enso::commands();
-        let human = if interactive(json) { crate::enso::overview(&table(&r)) } else { table(&r) };
+        let human = if interactive(json) { crate::enso::overview() } else { table(&r) };
         return Ok(Some(Out { json: r, human }));
     }
     let mut choices = vec![picker::Item {

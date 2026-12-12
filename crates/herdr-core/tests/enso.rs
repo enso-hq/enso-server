@@ -38,17 +38,17 @@ mod remote_control {
     use super::*;
 
     #[test]
-    fn bare_enso_in_a_terminal_lists_what_runs_and_the_everyday_commands() {
+    fn bare_enso_in_a_terminal_prints_the_help_and_starts_nothing() {
         let s = Session::new();
         let bin = s.bin.display().to_string();
         run(&s, &["--name", "alpha", "sleep", "100"]);
         let bare = run(&s, &[&bin]);
         assert_eq!(finished(&s, &bare)["exit_code"], 0);
         let said = text(&s, &bare);
-        for part in ["alpha", "Everyday", "send <t> <text>", "show <t>", "enso --help"] {
+        for part in ["Common commands:", "Paste text into a terminal", "show", "Agent? Run: enso --skill"] {
             assert!(said.contains(part), "missing {part:?} in {said}");
         }
-        assert!(!said.contains("attach"), "{said}");
+        assert!(!said.contains("attach") && !said.contains("alpha"), "{said}");
         assert_eq!(s.json(&["ls"])["terminals"].as_array().unwrap().len(), 1, "and starts nothing");
     }
 

@@ -28,21 +28,39 @@ pub(crate) fn off(what: &str) -> RpcError {
 /// The CLI as a viewer, as upstream ships it: bare `enso` opens a picker and
 /// attaches, and `attach` is in the help and works inside another terminal.
 /// Off: Enso shows every terminal as a tab, so the CLI is a remote control.
-/// Bare `enso` prints an overview, `attach` is hidden and refuses to nest,
+/// Bare `enso` prints the help, `attach` is hidden and refuses to nest,
 /// and `enso show` asks the app for the tab.
 pub(crate) const VIEWER: bool = cfg!(feature = "viewer");
 
 const HELP: &str = include_str!("enso-help.txt");
 
 /// `enso --help`: ours while the CLI is a remote control.
-pub(crate) fn help(upstream: &'static str) -> &'static str {
-    if VIEWER { upstream } else { HELP }
+pub(crate) fn help(upstream: &'static str) -> String {
+    use std::io::IsTerminal;
+    if VIEWER {
+        return upstream.to_string();
+    }
+    let color = std::io::stdout().is_terminal() && std::env::var_os("NO_COLOR").is_none();
+    if color { colored(HELP) } else { HELP.to_string() }
 }
 
-/// What bare `enso` prints in a terminal: what is running, then the everyday commands.
-pub(crate) fn overview(terminals: &str) -> String {
-    let everyday = HELP.split("\n\n").find(|group| group.starts_with("Everyday")).unwrap_or_default();
-    format!("{terminals}\n\n{everyday}\n\nEvery command: enso --help")
+/// The help as a terminal shows it: headings bold, command names in cyan.
+fn colored(help: &str) -> String {
+    let line = |line: &str| match line.strip_prefix("  ") {
+        _ if line.ends_with(':') => format!("\x1b[1m{line}\x1b[22m"),
+        // A command row: its name, then two or more spaces, then what it does.
+        Some(row) if row.starts_with(|c: char| c.is_ascii_lowercase()) && row.contains("  ") => {
+            let (name, rest) = row.split_once("  ").unwrap_or((row, ""));
+            format!("  \x1b[36m{name}\x1b[39m  {rest}")
+        }
+        _ => line.to_string(),
+    };
+    help.lines().map(line).collect::<Vec<_>>().join("\n") + "\n"
+}
+
+/// What bare `enso` prints in a terminal: the help, and nothing about what runs.
+pub(crate) fn overview() -> String {
+    help("").trim_end().to_string()
 }
 
 /// The commands a piped bare `enso` names.
@@ -158,6 +176,19 @@ pub(crate) fn show(
 #[cfg(test)]
 mod tests {
     use super::rings;
+
+    #[test]
+    fn colored_help_differs_from_plain_help_only_in_color() {
+        let colored = super::colored(super::HELP);
+        assert!(
+            colored.contains("\x1b[1mCommon commands:\x1b[22m") && colored.contains("  \x1b[36msend\x1b[39m  Paste")
+        );
+        assert!(colored.contains("\n  enso [command] [flags]\n"), "the usage line is not a command");
+        assert_eq!(
+            colored.replace("\x1b[1m", "").replace("\x1b[22m", "").replace("\x1b[36m", "").replace("\x1b[39m", ""),
+            super::HELP
+        );
+    }
 
     #[test]
     fn a_ring_of_terminals_showing_each_other_is_seen_before_it_closes() {
