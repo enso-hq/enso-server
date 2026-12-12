@@ -1,0 +1,3 @@
+# Enso Server: this README is ours; an upstream change to theirs never conflicts
+# (scripts/enso-merge-upstream turns the driver on).
+README.md merge=ours

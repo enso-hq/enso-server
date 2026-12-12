@@ -99,7 +99,8 @@ are real ones: upstream changed a line this fork edited by hand. Those are few:
 
 - the seven gate lines above, and `mod enso;` in `lib.rs`;
 - the `[features]` and `[[test]]` blocks in `crates/herdr-core/Cargo.toml`;
-- the banner at the top of `README.md`;
+- `README.md`, which is the fork's own short one (`.gitattributes` makes a merge keep it; read upstream's
+  README on GitHub for the full tour);
 - (hand-written text in renamed files must say `herdrdev/herdr-core`, never the bare upstream name: the rename
   script would rewrite it. `scripts/enso-rebrand && git diff --exit-code` on `master` must print nothing.)
 - one number in `tests/settings.rs` (the longest session name that fits a socket path: the new name is a byte longer).

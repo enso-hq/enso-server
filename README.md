@@ -1,198 +1,36 @@
-# enso-server (`enso`)
+# Enso Server
 
-> **Enso Server** is a light fork of [herdrdev/herdr-core](https://github.com/herdrdev/herdr-core) (Apache-2.0), the
-> background process behind [Enso](https://github.com/amanfromsolan/enso) tabs. This README is upstream's, with the
-> names changed; the install, update and device-network parts below do not apply here. See [ENSO.md](ENSO.md) for
-> what the fork changes and how upstream is merged, and [NOTICE](NOTICE) for credit.
+The background process behind [Enso](https://github.com/amanfromsolan/enso) tabs. It runs programs in terminals,
+keeps them alive when the app quits, and relays their output to whoever is looking.
 
-`enso` runs programs and coding agents in terminals that stay alive after you leave.
-Agents can start other agents, send them work, and hear back; you can attach to any terminal and take over.
-
-Core draws nothing. Use it from your shell, an agent, or your own app.
-
-## Install
-
-Linux and macOS:
+The binary is `enso-server`; the command is `enso`.
 
 ```sh
-curl -fsSL https://releases.herdr.dev/core/install.sh | sh
+enso run --bg --name demo -- sh    # start a program in a terminal that stays
+enso ls                            # what is running
+enso attach demo                   # take it over; ctrl+\ detaches
 ```
 
-Windows (PowerShell):
+`enso --help` lists everything.
 
-```powershell
-powershell -c "irm https://releases.herdr.dev/core/install.ps1 | iex"
-```
+## Build
 
-Builds are available for Linux and macOS on x86_64 and aarch64, and Windows on x86_64.
-Linux builds are static. On Windows, templates and quoted shell commands need `sh` on PATH, such as Git for Windows provides.
-
-Run `enso update` to update. Running terminals keep running.
-When a command or app starts a stopped core, Linux and macOS load exports from
-your non-interactive login shell, including macOS `.zprofile` settings. Login
-PATH takes precedence. Directories available only in the calling shell are
-appended. Starts through systemd or launchd also keep settings from the user
-service manager, with login exports taking precedence. On Windows, programs
-use the user and system environment, including PATH.
-
-Updates and `enso server restart` keep the running core's environment.
-Use `enso server start` for a stopped core or `enso server restart --fresh` to
-adopt the environment of a shell outside Herdr.
-An update that starts the replacement implicitly without a saved environment
-uses the platform defaults.
-
-If saving fails, the restart still goes ahead using the start rules above.
-Saved settings expire after three minutes and cannot carry over to another boot
-on Linux or macOS. On Windows, a restart cut short by a fast reboot can reuse them
-once. A plain SIGTERM keeps terminals and screens, but does not save settings.
-The new launcher still chooses the session's location and, on macOS, whether it
-starts from SSH or launchd.
-
-See [security](docs/security.md) for the trust and signing details.
-
-## Run it and come back
+Needs Rust 1.95 and Zig 0.16 (`mise install` gets both).
 
 ```sh
-enso run cargo test                  # stream output and wait for it
-enso run --bg --name web bun dev     # start it and return
-enso ls                             # see live terminals
-enso attach web                     # take over; Ctrl+\ detaches
-enso read web --lines 100            # read without attaching
+git submodule update --init --depth 1 vendor/ghostty
+mise exec -- cargo build
 ```
 
-Closing your viewer does not end the program.
-A waiting run checks in after 180 seconds by default, leaving the program running.
-It prints the terminal's address so you can read it or wait again.
+There is no installer or release yet.
 
-For a terminal you want to keep even if its program is lost, use `enso run --keep`.
-Recovery starts a fresh shell, never reruns the task.
-A normal exit or an explicit kill still ends it.
+## More
 
-To show a lost kept program's last saved screen above the new shell, set
-`restore_screen = true` in the same config.toml described below. It defaults
-to false. Changes apply at the next recovery. A divider marks where the old
-program ended; on Windows its screen is in history. `enso read` includes that
-old output, so scripts reading it can match text from the lost program. Each saved screen
-is consumed or discarded once, even with the setting off. A power cut that
-saves nothing starts blank.
+- [ENSO.md](ENSO.md): what this fork changes, how to test it, and how upstream is merged.
+- [docs/](docs): commands, machines over SSH, templates, security.
+- [schema/](schema): the API, for building a client.
 
-## Default shell
+## Credit
 
-With no program, `enso run --bg` starts the machine's shell: `$SHELL` (or
-`/bin/sh`) on Unix, PowerShell 7 on Windows if available, else Windows PowerShell.
-Override it in `~/.config/enso-server/config.toml` (Windows:
-`%APPDATA%\enso-server\config.toml`, or `$XDG_CONFIG_HOME/enso-server/config.toml`
-when set):
-
-```toml
-shell = ["nu"]
-# Windows Git Bash (literal strings keep backslashes):
-# shell = ['C:\Program Files\Git\bin\bash.exe', '--login', '-i']
-```
-
-The list is an executable followed by separate arguments, without extra path
-quoting. It must contain a nonempty executable. Changes apply to the next new
-shell or `keep` recovery, including recovery after a restart; no restart is
-needed. Running terminals, explicit programs, and quoted command lines keep
-their behavior. A bad setting reports a config error; a shell that cannot start
-reports `spawn_failed`. Recovery stays pending and retries, with errors in
-`core.log` (config) or `holder.log` (spawn); it never silently falls back to another shell.
-
-## Draft wait
-
-Sends and parent notes wait for you to send or clear an unfinished draft,
-up to 60 seconds after your last key. In the same config.toml:
-
-```toml
-notes_quiet = 3 # seconds of quiet before a parent note
-draft_wait = 60 # seconds a draft holds sends and notes; 0 keeps only the quiet pause
-```
-
-Both settings apply to the next delivery without restarting the core. Values must
-be finite seconds that fit in a duration (a negative value means 0). If the config is invalid,
-delivery uses defaults and logs the config error once in `core.log`.
-Reverse sends allow at least the default 60-second draft hold.
-A parent configured above 60 seconds can still outwait a child configured below
-that parent's limit and cause its reverse send to time out.
-
-## Agents run agents
-
-Give an agent `enso --skill`. It prints the agent docs in one read, including how to delegate, wait, report back, and clean up.
-
-[Templates](docs/templates.md) give an agent a command and a role.
-After saving the reviewer example from that page:
-
-```sh
-enso templates
-enso run --bg --name review reviewer "Review src/x.rs. Read-only."
-enso send review "Focus on the error path."
-enso read review --lines 100
-```
-
-Agents started inside an enso terminal become its children.
-They can report back with `enso send` and wait for their children with `enso wait --children all`.
-The parent gets notes when a child needs attention or ends.
-Children end with their parent unless started with `--outlive-parent`.
-On Unix, ending a terminal hangs up its program and foreground job, rather than
-hunting down detached programs. Programs deliberately detached with `nohup` or
-`setsid` can keep running, including background servers (their ports stay busy).
-An unexpected holder loss still uses inherited cleanup tokens to end abandoned
-programs, including detached ones. Windows keeps its job-object cleanup.
-Terminals kept alive through an update retain their old holder's behavior until
-recreated.
-
-## Every machine
-
-```sh
-enso machine add my-ssh-host --name box
-enso run --on box --cwd /srv/app cargo test
-enso attach box/t3
-```
-
-Use the address returned by your run, not the example's `box/t3`.
-Programs and files stay on that machine. Your local core brings its terminals into the same list.
-[Machines](docs/machines.md) covers SSH, custom connections, remote files, and reconnecting.
-
-## Status comes from the program
-
-An agent can say it is working, done, blocked, or in error through OSC 7501, the Program Status Protocol.
-Core stores what it reports. It does not guess from screen text or recognize agent brands.
-A program that does not report status has none.
-
-Use `enso get review` for a snapshot or `enso events` to follow changes.
-
-## Build your own client
-
-`enso schema` prints the request/response API as OpenRPC with JSON Schema.
-[The API docs](schema/README.md) cover connecting, terminal streams, events, and status.
-Use `enso connect` to carry the protocol over stdin and stdout, including through SSH.
-
-## Docs
-
-- [Commands](docs/commands.md): generated from the binary's help.
-- [Machines](docs/machines.md): work across machines.
-- [Templates](docs/templates.md): reusable agent roles.
-- [Security](docs/security.md): access, state, and updates.
-- [API](schema/README.md): build a client.
-
-For a quick lookup, run `enso --help` or a command's help, such as `enso run --help`.
-For agents, use `enso --skill`.
-
-## Build from source
-
-You need Rust, Zig 0.16, and just. CI pins the Rust version in [.github/workflows/ci.yml](.github/workflows/ci.yml).
-
-```sh
-git submodule update --init --depth 1
-cargo build --locked -p enso-server
-just check
-```
-
-`just install` installs this checkout and restarts your core. Running terminals keep running. A running core keeps its environment; if none is running, the one it starts gets only the login's own variables (PATH, HOME, USER, SHELL, locale, SSH agent and markers, display, session paths; see `scripts/restart-core.sh`), never the rest of the build shell's.
-
-`just docs` refreshes the command reference. `just docs-check` checks it and the examples; CI runs the same tests.
-
-See [CONTRIBUTING.md](CONTRIBUTING.md) for contributor setup and checks.
-
-License: [Apache-2.0](LICENSE). `enso --licenses` prints the included third-party licenses.
-After a dependency change, regenerate them with `just notices`.
+Enso Server is a fork of [herdrdev/herdr-core](https://github.com/herdrdev/herdr-core), Apache-2.0. See
+[NOTICE](NOTICE) and [LICENSE](LICENSE).

@@ -52,7 +52,8 @@ else
     echo "upstream-enso -> $(git rev-parse --short "$commit") (herdr-core $(git rev-parse --short "$upstream"), renamed)"
 fi
 
-git merge --no-edit upstream-enso || {
+# README.md is the fork's own (.gitattributes): keep it whatever upstream does to theirs.
+git -c merge.ours.driver=true merge --no-edit upstream-enso || {
     cat >&2 <<'EOF'
 
 Conflicts: these are hand edits meeting upstream changes (names never conflict).
