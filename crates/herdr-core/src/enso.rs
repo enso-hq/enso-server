@@ -63,6 +63,172 @@ pub(crate) fn overview() -> String {
     help("").trim_end().to_string()
 }
 
+/// What the remote control prints for people: plain words in plain columns,
+/// as `rex` does, with nothing a person has to decode.
+mod words {
+    use serde_json::Value;
+
+    /// The tab's title as Enso shows it (the app keeps this label current),
+    /// else a name someone gave it. Enso's own names (`enso-…`) say nothing.
+    pub(super) fn title(t: &Value) -> Option<&str> {
+        let given = t["name"].as_str().filter(|n| !n.is_empty() && !n.starts_with("enso-"));
+        t["labels"][super::TITLE].as_str().filter(|l| !l.is_empty()).or(given)
+    }
+
+    /// The program in front: an agent by its name, else the process.
+    pub(super) fn running(t: &Value) -> String {
+        if t["state"] != "live" {
+            return "finished".into();
+        }
+        let last = |path: &str| path.rsplit('/').next().unwrap_or_default().trim_start_matches('-').to_string();
+        let front = &t["foreground"];
+        let names = [&t["status"]["app"], &front["name"], &front["argv"][0], &t["argv"][0]];
+        names.iter().filter_map(|v| v.as_str()).map(last).find(|n| !n.is_empty()).unwrap_or_else(|| "-".into())
+    }
+
+    pub(super) fn cwd(t: &Value) -> &str {
+        t["foreground"]["cwd"].as_str().or_else(|| t["cwd"].as_str()).unwrap_or_default()
+    }
+
+    /// The last folder of the path, `~` for home.
+    pub(super) fn folder(t: &Value) -> String {
+        let cwd = cwd(t).trim_end_matches('/');
+        if std::env::var("HOME").is_ok_and(|home| home.trim_end_matches('/') == cwd) {
+            return "~".into();
+        }
+        cwd.rsplit('/').next().filter(|f| !f.is_empty()).unwrap_or("-").into()
+    }
+
+    /// "14d 17h", "2h 5m", "40s".
+    pub(super) fn span(ms: u64) -> String {
+        let s = ms / 1000;
+        match s {
+            0..60 => format!("{s}s"),
+            60..3600 => format!("{}m", s / 60),
+            3600..86400 => format!("{}h {}m", s / 3600, s % 3600 / 60),
+            _ => format!("{}d {}h", s / 86400, s % 86400 / 3600),
+        }
+    }
+}
+
+/// The label Enso keeps on a tab's terminal: the tab's title.
+const TITLE: &str = "enso.title";
+
+/// `enso ls`: one row per terminal, what a person calls it first.
+pub(crate) fn table(r: &serde_json::Value) -> Option<String> {
+    if VIEWER {
+        return None;
+    }
+    let mut rows = vec![["ID", "TITLE", "RUNNING", "FOLDER"].map(String::from)];
+    for t in r["terminals"].as_array().into_iter().flatten() {
+        rows.push([
+            t["address"].as_str().unwrap_or("?").into(),
+            words::title(t).unwrap_or("-").into(),
+            words::running(t),
+            words::folder(t),
+        ]);
+    }
+    let width = |c: usize| rows.iter().map(|row| row[c].chars().count()).max().unwrap_or(0);
+    let widths = [width(0), width(1), width(2)];
+    let mut out: Vec<String> = match rows.len() {
+        1 => vec!["no terminals".into()],
+        _ => rows
+            .iter()
+            .map(|row| {
+                let cells: Vec<String> =
+                    (0..3).map(|c| format!("{}{}", row[c], " ".repeat(widths[c] - row[c].chars().count()))).collect();
+                format!("{}  {}", cells.join("  "), row[3])
+            })
+            .collect(),
+    };
+    if let Some(n) = r["hidden_finished"].as_u64().filter(|n| *n > 0) {
+        out.push(format!("{n} finished not shown (enso ls --all)"));
+    }
+    Some(out.join("\n"))
+}
+
+/// `enso get`: one fact a line, and only the facts it has.
+pub(crate) fn record(t: &serde_json::Value) -> Option<String> {
+    if VIEWER {
+        return None;
+    }
+    let state = match (t["state"].as_str(), t["exit_code"].as_i64(), t["signal"].as_i64()) {
+        (Some("live"), ..) => "running".to_string(),
+        (_, Some(code), _) => format!("finished (exit {code})"),
+        (_, _, Some(signal)) => format!("finished (signal {signal})"),
+        _ => "finished".into(),
+    };
+    let argv: Vec<&str> = t["argv"].as_array().into_iter().flatten().filter_map(|v| v.as_str()).collect();
+    let labels: Vec<String> = t["labels"]
+        .as_object()
+        .into_iter()
+        .flatten()
+        .filter(|(k, _)| k.as_str() != TITLE)
+        .map(|(k, v)| format!("{k}={}", v.as_str().unwrap_or_default()))
+        .collect();
+    let facts = [
+        ("id", t["address"].as_str().unwrap_or("?").to_string()),
+        ("title", words::title(t).unwrap_or_default().into()),
+        ("state", state),
+        ("running", if t["state"] == "live" { words::running(t) } else { String::new() }),
+        ("folder", words::cwd(t).into()),
+        ("command", argv.join(" ")),
+        ("pid", t["pid"].as_u64().map(|p| p.to_string()).unwrap_or_default()),
+        ("name", t["name"].as_str().unwrap_or_default().into()),
+        ("parent", t["parent"].as_str().unwrap_or_default().into()),
+        ("labels", labels.join(" ")),
+    ];
+    let lines = facts.iter().filter(|(_, v)| !v.is_empty()).map(|(k, v)| format!("{k}: {v}"));
+    Some(lines.collect::<Vec<_>>().join("\n"))
+}
+
+/// A change to one terminal, in one line: "t2 killed".
+pub(crate) fn did(t: &serde_json::Value, what: &str) -> Option<String> {
+    (!VIEWER).then(|| format!("{} {what}", t["address"].as_str().unwrap_or("?")))
+}
+
+/// `enso send` that worked says nothing; one the program ignored says so.
+pub(crate) fn sent(r: &serde_json::Value, upstream: String) -> String {
+    match (VIEWER || !r["wait"].is_null(), r["started"].as_bool()) {
+        (true, _) => upstream,
+        (_, Some(false)) => "sent, but it did not start working".into(),
+        _ => String::new(),
+    }
+}
+
+/// What a command that worked prints: nothing, where upstream confirms.
+pub(crate) fn done(upstream: &str) -> String {
+    if VIEWER { upstream.into() } else { String::new() }
+}
+
+/// Nothing to print: a command that worked and has nothing to say.
+pub(crate) fn quiet(human: &str) -> bool {
+    !VIEWER && human.is_empty()
+}
+
+/// `enso server status`: the facts a person asks for, the version first.
+pub(crate) fn status(r: &serde_json::Value) -> Option<String> {
+    if VIEWER {
+        return None;
+    }
+    Some(format!(
+        "version: {}\nstate: running\nup: {}\npid: {}\nterminals: {}",
+        r["version"].as_str().unwrap_or("?").trim_start_matches("enso "),
+        words::span(r["uptime_ms"].as_u64().unwrap_or(0)),
+        r["pid"],
+        r["live"],
+    ))
+}
+
+/// A command line enso cannot read, said the way `rex` says it; then exit.
+pub(crate) fn usage(e: &clap::Error, message: &str) {
+    if VIEWER || !e.use_stderr() {
+        return;
+    }
+    eprintln!("error: {message}\n\nUsage:\n  enso [command] [flags]\n\nRun \"enso --help\" for more information.");
+    std::process::exit(2);
+}
+
 /// The commands a piped bare `enso` names.
 pub(crate) fn commands() -> serde_json::Value {
     let see = if VIEWER { "enso attach <t>" } else { "enso show <t>" };
@@ -187,6 +353,34 @@ mod tests {
         assert_eq!(
             colored.replace("\x1b[1m", "").replace("\x1b[22m", "").replace("\x1b[36m", "").replace("\x1b[39m", ""),
             super::HELP
+        );
+    }
+
+    #[test]
+    fn ls_and_get_use_a_persons_words() {
+        if super::VIEWER {
+            return;
+        }
+        let tab = serde_json::json!({"address": "t1", "name": "enso-562c533e91a2", "state": "live", "pid": 7,
+            "argv": ["env", "zsh"], "cwd": "/x/blender-fun", "labels": {"enso.title": "Blender fun"},
+            "foreground": {"name": "zsh", "argv": ["-zsh"], "cwd": "/x/rex-chat-app"}});
+        let bare = serde_json::json!({"address": "t7", "state": "live", "argv": ["/bin/zsh"], "cwd": "/x/y",
+            "status": {"app": "claude-code", "state": "idle"}});
+        let r = serde_json::json!({"terminals": [tab, bare], "hidden_finished": 3});
+        let want = "ID  TITLE        RUNNING      FOLDER\n\
+                    t1  Blender fun  zsh          rex-chat-app\n\
+                    t7  -            claude-code  y\n\
+                    3 finished not shown (enso ls --all)";
+        assert_eq!(super::table(&r).unwrap(), want);
+        assert_eq!(super::table(&serde_json::json!({"terminals": []})).unwrap(), "no terminals");
+        let want = "id: t1\ntitle: Blender fun\nstate: running\nrunning: zsh\nfolder: /x/rex-chat-app\n\
+                    command: env zsh\npid: 7\nname: enso-562c533e91a2";
+        assert_eq!(super::record(&r["terminals"][0]).unwrap(), want);
+        assert_eq!(super::did(&r["terminals"][0], "killed").unwrap(), "t1 killed");
+        let status = serde_json::json!({"version": "enso 0.1.26", "uptime_ms": 1_270_800_000u64, "pid": 9, "live": 6});
+        assert_eq!(
+            super::status(&status).unwrap(),
+            "version: 0.1.26\nstate: running\nup: 14d 17h\npid: 9\nterminals: 6"
         );
     }
 

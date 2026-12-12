@@ -186,7 +186,10 @@ pub fn main() -> i32 {
     let piped = !std::io::stdout().is_terminal();
     let cli = match Cli::try_parse_from(std::env::args_os().take(1).chain(args.iter().cloned())) {
         Ok(cli) => cli,
-        Err(e) if !e.use_stderr() || !(piped || args.iter().any(|a| a == "--json")) => e.exit(),
+        Err(e) if !e.use_stderr() || !(piped || args.iter().any(|a| a == "--json")) => {
+            crate::enso::usage(&e, &usage_message(&e));
+            e.exit()
+        }
         Err(e) => return fail(&RpcError::new("usage", usage_message(&e), "see `enso --help`"), true),
     };
     // A template's trailing flags may include --json: parse them before choosing how to print.
@@ -210,7 +213,9 @@ pub fn main() -> i32 {
             if table && piped {
                 out.human = picker::plain(&out.human);
             }
-            print(&out, json);
+            if json || !crate::enso::quiet(&out.human) {
+                print(&out, json);
+            }
             0
         }
         Ok(None) => 0,
@@ -423,12 +428,13 @@ fn run(cmd: Option<Cmd>, json: bool, asked: bool) -> Result<Option<Out>, RpcErro
             if !r["wait"].is_null() {
                 human = format!("{human}\n{}", describe_wait(&r["wait"]));
             }
+            let human = crate::enso::sent(&r, human);
             Out { json: r, human }
         }
         Cmd::Keys(mut p) => {
             p.caller = Some(caller());
             let r = call("terminal.keys", to(&p))?;
-            Out { json: r, human: "keys sent".into() }
+            Out { json: r, human: crate::enso::done("keys sent") }
         }
         Cmd::Interrupt(mut p) => {
             p.terminal = pick(p.terminal)?;
@@ -469,7 +475,7 @@ fn run(cmd: Option<Cmd>, json: bool, asked: bool) -> Result<Option<Out>, RpcErro
         }
         Cmd::Ls { params, .. } => {
             let r = call("terminal.list", to(&params))?;
-            let human = table(&r);
+            let human = crate::enso::table(&r).unwrap_or_else(|| table(&r));
             let rows: Vec<Value> = r["terminals"].as_array().into_iter().flatten().map(short).collect();
             let mut json = json!({"terminals": rows, "hidden_finished": r["hidden_finished"]});
             if let Some(machines) = r["machines"].as_array().filter(|m| !m.is_empty()) {
@@ -487,13 +493,13 @@ fn run(cmd: Option<Cmd>, json: bool, asked: bool) -> Result<Option<Out>, RpcErro
         Cmd::Get(mut p) => {
             (p.terminal, p.caller) = (pick(p.terminal)?, Some(caller()));
             let r = call("terminal.get", to(&p))?;
-            let human = describe(&r);
+            let human = crate::enso::record(&r).unwrap_or_else(|| describe(&r));
             Out { json: r, human }
         }
         Cmd::Kill(mut p) => {
             (p.terminal, p.caller) = (pick(p.terminal)?, Some(caller()));
             let r = call("terminal.kill", to(&p))?;
-            let human = describe(&r);
+            let human = crate::enso::did(&r, "killed").unwrap_or_else(|| describe(&r));
             Out { json: r, human }
         }
         Cmd::Rm(mut p) => {
@@ -509,7 +515,7 @@ fn run(cmd: Option<Cmd>, json: bool, asked: bool) -> Result<Option<Out>, RpcErro
         }
         Cmd::Label(p) => {
             let r = call("terminal.label", to(&p))?;
-            let human = describe(&r);
+            let human = crate::enso::did(&r, "labelled").unwrap_or_else(|| describe(&r));
             Out { json: r, human }
         }
         Cmd::Read(mut p) => {
@@ -622,6 +628,7 @@ fn run(cmd: Option<Cmd>, json: bool, asked: bool) -> Result<Option<Out>, RpcErro
                 r["pid"],
                 r["uptime_ms"].as_u64().unwrap_or(0) / 1000
             );
+            let human = crate::enso::status(&r).unwrap_or(human);
             Out { json: r, human }
         }
         Cmd::Server { action: ServerCmd::Stop } => stop(&paths)?,

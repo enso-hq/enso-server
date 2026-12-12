@@ -54,8 +54,13 @@ in a tab puts one terminal inside another, and two terminals that show each othe
 
 - Bare `enso` in a terminal prints the help and exits, as bare `rex` does. It opens no picker and starts no
   shell. Piped, it prints what upstream prints.
-- `enso --help` is our own text, [`src/enso-help.txt`](crates/herdr-core/src/enso-help.txt), grouped as Rex groups its
-  own (Common commands, Terminals, Automation, Machines, Server) and without `attach`. Upstream's `help.txt` is untouched.
+- `enso --help` is our own text, [`src/enso-help.txt`](crates/herdr-core/src/enso-help.txt), laid out as Rex lays out its own, and
+  listing only what Enso offers: no `attach`, and none of `machine`, `exec`, `file`, `put`, `templates`, `keep`,
+  `label`, `update`, `connect` or `schema`. Those still work when typed. One line of `tests/m0.rs` allows this.
+- What people read is in a person's words (`mod words` in `enso.rs`): `enso ls` is `ID TITLE RUNNING FOLDER`, where
+  the title is the tab's (the app keeps it in the `enso.title` label); `enso get` is one fact a line; `kill` and
+  `label` answer in one line; `send` and `keys` that worked print nothing; `server status` leads with the version.
+  JSON output is upstream's, unchanged. Upstream's `help.txt` is untouched.
 - `enso attach` still works (Enso's tabs use it, and so does a plain terminal on a machine without the app),
   but it is hidden, and typed inside an enso terminal it refuses. `ENSO_NEST=1 enso attach <t>` nests anyway.
 - `enso show <t>` asks the Enso app to bring that terminal's tab forward. It sets the label `enso.show` on the

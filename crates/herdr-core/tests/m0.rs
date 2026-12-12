@@ -219,7 +219,8 @@ fn help_is_for_people_and_points_agents_to_their_own() {
         |text: &str, name: &str| text.split(|c: char| !c.is_ascii_alphanumeric() && c != '-').any(|word| word == name);
     let for_people = ["events", "connect", "server", "schema", "update"];
     for name in enso_server::cli::command_names() {
-        assert!(names(&help, &name), "help misses `{name}`");
+        // The help Enso writes lists only what Enso offers; upstream's lists everything.
+        assert!(cfg!(not(feature = "viewer")) || names(&help, &name), "help misses `{name}`");
         assert!(for_people.contains(&name.as_str()) || names(&agent, &name), "skill misses `{name}`");
     }
     // Per-command help is still there.

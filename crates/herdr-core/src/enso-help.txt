@@ -15,26 +15,12 @@ Terminals:
   get        Show one terminal
   keys       Press named keys in a terminal
   interrupt  Press the stop key and report what happened
-  put        Send a file beside a terminal
   kill       End a terminal's program
   rm         Remove a finished terminal
-  label      Set labels on a terminal
-  keep       Bring a terminal back after a crash or reboot
 
-Automation:
-  events     Follow changes as they happen
-  templates  List the templates you can run by name
-  exec       Run a program without a terminal
-  file       Read, write or edit a file
-
-Machines:
-  machine  Add and manage other machines
-
-Server:
-  server   Start, stop or inspect the server
-  update   Swap in another build while terminals keep running
-  connect  Speak the API over stdin and stdout
-  schema   Print the API as JSON Schema
+Other:
+  events  Follow changes as they happen
+  server  Start, stop or inspect the server
 
 Options:
       --json      print JSON, the default when piped
