@@ -38,7 +38,8 @@ fn headless_size_and_history_come_from_config() {
 fn long_session_names_fit_in_a_socket_path_or_say_so() {
     // macOS allows 104 bytes for a socket path; the session name is in it twice.
     let mut s = Session::new();
-    s.env.push(("ENSO_SESSION".into(), "a".repeat(40)));
+    // Enso: 39, not upstream's 40; "enso-server" in the path is a byte longer than "herdr-core".
+    s.env.push(("ENSO_SESSION".into(), "a".repeat(39)));
     let t = run(&s, &["sleep", "100"]);
     assert_eq!(s.json(&["get", &t])["state"], "live");
     s.enso(&["server", "stop"]);

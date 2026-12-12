@@ -27,7 +27,7 @@ and an `enso` run inside it must not follow them to hc's core (and the other way
 
 Every rename is one line in [`scripts/enso-rebrand`](scripts/enso-rebrand), and the names are changed nowhere
 by hand. No file or folder is renamed: `crates/herdr-core`, `skills/herdr-core` and `schema/hc.openrpc.json`
-keep their paths. Left as upstream wrote them: `LICENSE`, `CHANGELOG.md`, the third-party notices, `.github`,
+keep their paths. Left as upstream wrote them: `LICENSE`, `CHANGELOG.md`, the third-party notices,
 and the names of Herdr's own services (`herdr.dev` hosts, `HERDR_RELEASES_URL`, `herdr-invite`), which are
 switched off here.
 
@@ -62,11 +62,15 @@ git submodule update --init --depth 1 vendor/ghostty
 mise install
 mise exec -- cargo build
 ln -sfn enso-server ~/Library/Caches/enso-server/target/debug/enso
-mise exec -- cargo test        # upstream's suite, on scratch sessions under /var/tmp
+mise exec -- cargo test --all-features   # upstream's whole suite, on scratch sessions under /var/tmp
 ```
 
+Plain `cargo test` tests the build as shipped: the network tests are skipped and the tests that download a
+release fail, as they should with `releases` off. Run tests from a checkout outside `~/Documents` too, or macOS
+asks for folder access for every freshly built binary.
+
 There is no installer, update channel or release yet, and GitHub Actions is disabled on the fork (upstream's
-workflows are untouched in `.github`).
+workflows are still in `.github`, renamed like everything else but never run).
 
 Try it without touching your real session (see the traps in `AGENTS.md`: a core started from a shell keeps
 that shell's environment):
@@ -95,7 +99,8 @@ are real ones: upstream changed a line this fork edited by hand. Those are few:
 
 - the seven gate lines above, and `mod enso;` in `lib.rs`;
 - the `[features]` and `[[test]]` blocks in `crates/herdr-core/Cargo.toml`;
-- the banner at the top of `README.md`.
+- the banner at the top of `README.md`;
+- one number in `tests/settings.rs` (the longest session name that fits a socket path: the new name is a byte longer).
 
 After a merge: update the submodule if `vendor/ghostty` moved, build, run the tests. If upstream added a new
 way into the network, systemd or the release service, gate it the same way. If upstream introduces a new name
