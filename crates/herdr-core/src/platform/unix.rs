@@ -2,7 +2,7 @@
 
 use std::fs::File;
 use std::io::{self, Read, Write};
-use std::os::fd::{AsRawFd, FromRawFd};
+use std::os::fd::{AsRawFd, FromRawFd, IntoRawFd};
 use std::os::unix::process::{CommandExt, ExitStatusExt};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
@@ -943,16 +943,45 @@ pub fn wait(child: &mut Process) -> io::Result<(Option<i32>, Option<i32>)> {
 
 pub mod console {
     use super::*;
+    use std::time::{Duration, Instant};
 
     static TERMINATED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-    extern "C" fn on_signal(_: libc::c_int) {
-        TERMINATED.store(true, std::sync::atomic::Ordering::SeqCst);
+    /// A socket pair that ends `read_stdin_or_wake` early (read end, write end;
+    /// -1 when there is none, and poll skips it).
+    static WAKE: [AtomicI32; 2] = [AtomicI32::new(-1), AtomicI32::new(-1)];
+
+    extern "C" fn on_signal(signal: libc::c_int) {
+        if signal != libc::SIGWINCH {
+            TERMINATED.store(true, std::sync::atomic::Ordering::SeqCst);
+        }
+        // The code this interrupts may be about to read errno.
+        #[cfg(target_os = "macos")]
+        let errno = unsafe { libc::__error() };
+        #[cfg(not(target_os = "macos"))]
+        let errno = unsafe { libc::__errno_location() };
+        let was = unsafe { *errno };
+        wake();
+        unsafe { *errno = was };
+    }
+
+    /// One write that never blocks: safe in a signal handler that keeps errno, on any thread.
+    pub fn wake() {
+        unsafe { libc::write(WAKE[1].load(Ordering::SeqCst), [0u8].as_ptr().cast(), 1) };
     }
 
     /// A kill (TERM, HUP, INT) only sets a flag: the input loop sees it within one
     /// poll and leaves through the normal cleanup, so the terminal is given back.
+    /// A resize (WINCH) only wakes the loop, which asks for the size itself.
     pub fn catch_termination() {
+        if WAKE[1].load(Ordering::SeqCst) < 0
+            && let Ok((read, write)) = std::os::unix::net::UnixStream::pair()
+            && write.set_nonblocking(true).is_ok()
+        {
+            WAKE[0].store(read.into_raw_fd(), Ordering::SeqCst);
+            WAKE[1].store(write.into_raw_fd(), Ordering::SeqCst);
+            unsafe { libc::signal(libc::SIGWINCH, on_signal as *const () as libc::sighandler_t) };
+        }
         for signal in [libc::SIGTERM, libc::SIGHUP, libc::SIGINT] {
             unsafe { libc::signal(signal, on_signal as *const () as libc::sighandler_t) };
         }
@@ -1012,12 +1041,29 @@ pub mod console {
     /// Waits up to `ms` for stdin; returns what arrived (empty: nothing yet,
     /// None: stdin is closed).
     pub fn read_stdin(ms: i32) -> Option<Vec<u8>> {
+        let until = Instant::now() + Duration::from_millis(ms as u64);
         let mut fds = [libc::pollfd { fd: 0, events: libc::POLLIN, revents: 0 }];
-        if unsafe { libc::poll(fds.as_mut_ptr(), 1, ms) } <= 0 {
-            return Some(Vec::new());
+        let mut left = ms;
+        while unsafe { libc::poll(fds.as_mut_ptr(), 1, left) } <= 0 {
+            // A resize must not cut the wait for the rest of a sequence short.
+            left = until.saturating_duration_since(Instant::now()).as_millis() as i32;
+            if left == 0 || io::Error::last_os_error().kind() != io::ErrorKind::Interrupted {
+                return Some(Vec::new());
+            }
         }
         let mut buf = [0u8; 8192];
         let n = unsafe { libc::read(0, buf.as_mut_ptr().cast(), buf.len()) };
         (n > 0).then(|| buf[..n as usize].to_vec())
+    }
+
+    /// `read_stdin`, but a resize, a kill or `wake` ends the wait too (empty).
+    pub fn read_stdin_or_wake(ms: i32) -> Option<Vec<u8>> {
+        let pollfd = |fd| libc::pollfd { fd, events: libc::POLLIN, revents: 0 };
+        let mut fds = [pollfd(0), pollfd(WAKE[0].load(Ordering::SeqCst))];
+        unsafe { libc::poll(fds.as_mut_ptr(), 2, ms) };
+        if fds[1].revents != 0 {
+            unsafe { libc::read(fds[1].fd, [0u8; 64].as_mut_ptr().cast(), 64) };
+        }
+        read_stdin(0)
     }
 }

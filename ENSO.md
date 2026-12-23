@@ -140,6 +140,9 @@ are real ones: upstream changed a line this fork edited by hand. Those are few:
 - the `[features]` and `[[test]]` blocks in `crates/herdr-core/Cargo.toml`; `tests/enso.rs` is ours alone;
 - `README.md`, which is the fork's own short one (`.gitattributes` makes a merge keep it; read upstream's
   README on GitHub for the full tour);
+- the input loop of `attach.rs` and `console` in `platform/unix.rs`: a resize wakes the loop (SIGWINCH and a
+  socket pair) instead of waiting for its 100 ms look, and a lone Esc is held 10 ms, not 50, unless the attach
+  runs over ssh. Neither is about Enso; offer both upstream, and drop ours if it takes them;
 - (hand-written text in renamed files must say `herdrdev/herdr-core`, never the bare upstream name: the rename
   script would rewrite it. `scripts/enso-rebrand && git diff --exit-code` on `master` must print nothing.)
 - `distribution/macos-Info.plist` (the icon key and the Desktop, Documents and Downloads reasons are our own

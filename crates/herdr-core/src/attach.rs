@@ -53,6 +53,11 @@ fn find_detach(input: &[u8], key: DetachKey) -> Option<usize> {
 }
 
 pub(crate) use crate::platform::console::{RawMode, catch_termination, out, read_stdin, terminated, window_size};
+use crate::platform::console::{read_stdin_or_wake, wake};
+
+/// Between two sizes sent during a drag, about a frame: the program and every
+/// other viewer repaint for each.
+const RESIZE_GAP: Duration = Duration::from_millis(16);
 
 /// Where a trailing escape sequence that hasn't fully arrived starts
 /// (`input.len()` when none): reads don't keep sequences whole.
@@ -252,21 +257,35 @@ pub fn run(paths: &Paths, terminal: &str, observe: bool, history: usize) -> Resu
                 }
             }
             done.store(true, Ordering::SeqCst);
+            wake();
         })
     };
 
+    // A terminal on this machine writes a sequence in one go; a full PTY can still
+    // cut it, and then the rest came within 7 ms even on an overloaded Mac. 10 ms
+    // is also tmux's escape-time since 3.5. Over ssh the rest may be a packet late.
+    let esc_wait = if std::env::var_os("SSH_CONNECTION").is_some() { 50 } else { 10 };
     let mut size = (cols, rows);
+    let mut resized: Option<Instant> = None;
     let mut detached = !tty; // a piped observer ends when its input does
     let mut asking: Option<Instant> = None;
     let mut sent = facts.clone();
     let (mut pending, mut carry) = (early, Vec::new());
     while !done.load(Ordering::SeqCst) {
-        // A sequence cut off at the end of a read waits for its rest; nothing
-        // more within 50 ms (tmux's escape-time) means it was a lone Esc after all.
-        let wait = if carry.is_empty() { 100 } else { 50 };
+        // A sequence cut off at the end of a read waits 50 ms for its rest, and
+        // only `esc_wait` with nothing after the ESC: likely the Esc key.
         let mut input = std::mem::take(&mut carry);
         input.extend(std::mem::take(&mut pending));
-        match read_stdin(wait) {
+        let read = if !input.is_empty() {
+            read_stdin(if input == b"\x1b" { esc_wait } else { 50 })
+        } else if resized.is_some() {
+            read_stdin_or_wake(RESIZE_GAP.as_millis() as i32)
+        } else if asking.is_some() {
+            read_stdin_or_wake(100)
+        } else {
+            read_stdin_or_wake(1000) // a resize, a kill and the end wake it: this is only a backstop
+        };
+        match read {
             Some(chunk) if chunk.is_empty() => {}
             Some(chunk) => {
                 input.extend(chunk);
@@ -315,9 +334,11 @@ pub fn run(paths: &Paths, terminal: &str, observe: bool, history: usize) -> Resu
             send(channel, wire::CLOSE, &[]);
             break;
         }
+        resized = resized.filter(|at| at.elapsed() < RESIZE_GAP);
         let now = window_size();
-        if now != size && !observe {
+        if now != size && !observe && resized.is_none() {
             size = now;
+            resized = Some(Instant::now());
             let mut p = now.0.to_le_bytes().to_vec();
             p.extend(now.1.to_le_bytes());
             send(channel, wire::RESIZE, &p);

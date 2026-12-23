@@ -97,6 +97,14 @@ pub fn window_size() -> (u16, u16) {
     (80, 24)
 }
 
+/// Nothing to wake: `read_stdin_or_wake` never waits long.
+pub fn wake() {}
+
+/// No signal says that the window was resized or closed: looks ten times a second.
+pub fn read_stdin_or_wake(ms: i32) -> Option<Vec<u8>> {
+    read_stdin(ms.min(100))
+}
+
 /// Waits up to `ms` for keys; returns what arrived (empty: nothing yet,
 /// None: input closed). Console events that aren't keys (focus, resize,
 /// mouse) wake the wait without bytes: those are taken off and skipped.
